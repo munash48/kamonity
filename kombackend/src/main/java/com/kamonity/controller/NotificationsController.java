@@ -4,7 +4,6 @@ import com.kamonity.model.Notification;
 import com.kamonity.repository.NotificationRepository;
 import com.kamonity.repository.UserRepository;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +21,7 @@ public class NotificationsController {
  @PostMapping("/mark-viewed") @Transactional public Batch markViewed(@PathVariable Long userId,@Valid @RequestBody MarkViewed body){requireUser(userId);List<Long> ids=body.ids().stream().distinct().limit(5).toList();if(!ids.isEmpty())notifications.markViewed(userId,ids,Instant.now());return unreadBatch(userId);}
  private void requireUser(Long id){if(!users.existsById(id))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found");}
  private Item item(Notification n){return new Item(n.getId(),n.getPostId(),n.getActivityType(),n.getDigestCount(),n.getMessage(),n.getDeepLink(),n.getCreatedAt(),n.getReadAt());}
- public record MarkViewed(@NotEmpty List<@NotNull Long> ids){}
+ public record MarkViewed(List<@NotNull Long> ids){}
  public record Item(Long id,Long postId,String activityType,int digestCount,String message,String deepLink,Instant createdAt,Instant readAt){}
  public record Batch(List<Item> items,long unreadCount){}
 }

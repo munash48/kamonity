@@ -36,6 +36,6 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private void syncUserPoints() {
-        jdbc.update("UPDATE users u SET points = COALESCE((SELECT SUM(p.points) FROM posts p WHERE p.author_name = u.name), 0)");
+        jdbc.update("UPDATE users u SET points = COALESCE((SELECT SUM(p.points) FROM posts p WHERE p.author_user_id = u.id), 0)");
     }
 }

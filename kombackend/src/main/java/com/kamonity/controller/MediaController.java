@@ -1,6 +1,7 @@
 package com.kamonity.controller;
 
 import com.kamonity.model.*;
+import com.kamonity.config.WriteAccess;
 import com.kamonity.repository.*;
 import com.kamonity.service.ReelTranscodeWorker;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,7 @@ import java.util.Locale;
 @RequestMapping("/api/v1/media")
 public class MediaController {
     private final UserRepository users;
+    private final WriteAccess writeAccess;
     private final MediaAssetRepository media;
     private final MediaDailyViewRepository views;
     private final ReelTranscodeWorker transcoder;
@@ -35,8 +37,9 @@ public class MediaController {
     @Value("${media.ffmpeg:ffmpeg}")
     private String ffmpeg;
 
-    public MediaController(UserRepository users, MediaAssetRepository media, MediaDailyViewRepository views, ReelTranscodeWorker transcoder) {
+    public MediaController(UserRepository users, MediaAssetRepository media, MediaDailyViewRepository views, ReelTranscodeWorker transcoder, WriteAccess writeAccess) {
         this.users = users;
+        this.writeAccess = writeAccess;
         this.media = media;
         this.views = views;
         this.transcoder = transcoder;
@@ -50,7 +53,7 @@ public class MediaController {
             @RequestParam(defaultValue = "0") double trimStartSeconds,
             @RequestParam(required = false) Double trimEndSeconds
     ) {
-        User owner = users.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        User owner = writeAccess.requireUser(userId, true);
 
         boolean photo = "photo".equalsIgnoreCase(kind);
         boolean reel = "reel".equalsIgnoreCase(kind);
@@ -96,7 +99,7 @@ public class MediaController {
             else if (photo) extension = ".img";
             else extension = ".mp4";
 
-            String sourceKey = hash + "-source" + extension;
+            String sourceKey = hash + "-" + java.util.UUID.randomUUID() + "-source" + extension;
 
             Path source = storagePath.resolve(sourceKey);
             Files.write(source, bytes, StandardOpenOption.CREATE_NEW);
@@ -126,7 +129,7 @@ public class MediaController {
             return;
         }
 
-        double factor = Math.min(1d, 1080d / Math.max(input.getWidth(), input.getHeight()));
+        double factor = Math.min(1d, Math.min(700d / input.getWidth(), 600d / input.getHeight()));
         int w = Math.max(1, (int) Math.round(input.getWidth() * factor));
         int h = Math.max(1, (int) Math.round(input.getHeight() * factor));
 

@@ -1,6 +1,7 @@
 package com.kamonity.controller;
 
 import com.kamonity.model.*;
+import com.kamonity.config.WriteAccess;
 import com.kamonity.repository.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -13,11 +14,11 @@ import jakarta.validation.constraints.NotNull;
 @RestController
 @RequestMapping("/api/v1/posts")
 public class ShareController {
- private final PostRepository posts; private final UserRepository users; private final PostShareRepository shares; private final PointTransactionRepository points; private final AuditEventRepository audit; private final com.kamonity.service.NotificationService notificationService;
- public ShareController(PostRepository posts,UserRepository users,PostShareRepository shares,PointTransactionRepository points,AuditEventRepository audit,com.kamonity.service.NotificationService notificationService){this.posts=posts;this.users=users;this.shares=shares;this.points=points;this.audit=audit;this.notificationService=notificationService;}
+ private final PostRepository posts; private final UserRepository users; private final WriteAccess writeAccess; private final PostShareRepository shares; private final PointTransactionRepository points; private final AuditEventRepository audit; private final com.kamonity.service.NotificationService notificationService;
+ public ShareController(PostRepository posts,UserRepository users,PostShareRepository shares,PointTransactionRepository points,AuditEventRepository audit,com.kamonity.service.NotificationService notificationService,WriteAccess writeAccess){this.posts=posts;this.users=users;this.writeAccess=writeAccess;this.shares=shares;this.points=points;this.audit=audit;this.notificationService=notificationService;}
  @PostMapping("/{postId}/share") @Transactional
  public ShareResponse share(@PathVariable Long postId,@Valid @RequestBody ShareRequest request){
-  User sharer=users.findById(request.userId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found"));
+  User sharer=writeAccess.requireUser(request.userId(),true);
   Post post=posts.findById(postId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Post not found"));
   if(shares.existsByUser_IdAndPost_Id(sharer.getId(),postId)) throw new ResponseStatusException(HttpStatus.CONFLICT,"This user has already shared this post");
   try{shares.saveAndFlush(new PostShare(sharer,post));}catch(DataIntegrityViolationException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"This user has already shared this post");}

@@ -1,6 +1,7 @@
 package com.kamonity.controller;
 
 import com.kamonity.model.*;
+import com.kamonity.config.WriteAccess;
 import com.kamonity.repository.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -31,15 +32,15 @@ import java.util.concurrent.TimeUnit;
 @RestController
 @RequestMapping("/api/v1/invitations")
 public class InvitationController {
- private final UserRepository users; private final InvitationRepository invitations; private final InvitationEmailAttributionRepository emailAttributions; private final PointTransactionRepository points; private final AuditEventRepository audit; private final ObjectProvider<ProxyManager<String>> rateLimitProvider; private final JavaMailSender mail;
+ private final UserRepository users; private final WriteAccess writeAccess; private final InvitationRepository invitations; private final InvitationEmailAttributionRepository emailAttributions; private final PointTransactionRepository points; private final AuditEventRepository audit; private final ObjectProvider<ProxyManager<String>> rateLimitProvider; private final JavaMailSender mail;
  @Value("${spring.mail.username:}") private String mailUsername;
  @Value("${kommunity.invites.phone-gateway:whatsapp-link}") private String phoneGateway;
  @Value("${kommunity.invites.phone-gateway-url:}") private String phoneGatewayUrl;
  @Value("${kommunity.invites.phone-gateway-token:}") private String phoneGatewayToken;
- public InvitationController(UserRepository users,InvitationRepository invitations,InvitationEmailAttributionRepository emailAttributions,PointTransactionRepository points,AuditEventRepository audit,ObjectProvider<ProxyManager<String>> rateLimitProvider,JavaMailSender mail){this.users=users;this.invitations=invitations;this.emailAttributions=emailAttributions;this.points=points;this.audit=audit;this.rateLimitProvider=rateLimitProvider;this.mail=mail;}
+ public InvitationController(UserRepository users,InvitationRepository invitations,InvitationEmailAttributionRepository emailAttributions,PointTransactionRepository points,AuditEventRepository audit,ObjectProvider<ProxyManager<String>> rateLimitProvider,JavaMailSender mail,WriteAccess writeAccess){this.users=users;this.writeAccess=writeAccess;this.invitations=invitations;this.emailAttributions=emailAttributions;this.points=points;this.audit=audit;this.rateLimitProvider=rateLimitProvider;this.mail=mail;}
  @PostMapping("/send") @Transactional
  public InviteResponse send(@Valid @RequestBody InviteRequest request){
-  User inviter=users.findById(request.inviterUserId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Inviter not found"));
+  User inviter=writeAccess.requireUser(request.inviterUserId(),true);
   boolean email=StringUtils.hasText(request.email()), hasPhone=StringUtils.hasText(request.phone());
   if(email==hasPhone) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Provide exactly one email address or phone number");
   String key="kommunity:invite-hour:"+inviter.getId();

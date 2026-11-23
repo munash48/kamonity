@@ -7,7 +7,7 @@ import java.time.Instant;
 public class UserContentHash {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="user_id",nullable=false) private User user;
- @Column(name="content_hash",nullable=false,length=64) private String contentHash;
+ @Column(name="content_hash", nullable=false, length=64) private String contentHash;
  @Column(name="content_type",nullable=false,length=30) private String contentType="POST";
  @Column(name="content_id") private Long contentId;
  @Column(name="created_at",nullable=false,updatable=false) private Instant createdAt=Instant.now();

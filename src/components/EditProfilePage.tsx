@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { User, Mail, Lock, Save, X } from 'lucide-react';
+import { User, Mail, Save, X } from 'lucide-react';
 
-export function EditProfilePage({ user, onClose }: { user: { name: string; email: string; avatarUrl?: string; avatarColor?: string }; onClose: () => void }) {
+export function EditProfilePage({ user, onClose, onSave }: { user: { name: string; email: string; avatarUrl?: string; avatarColor?: string }; onClose: () => void; onSave: (profile: { name: string; email: string; avatarUrl: string | null }) => void }) {
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
-  const [password, setPassword] = useState('');
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
 
   const getInitials = (name: string) => name.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
@@ -17,8 +16,7 @@ export function EditProfilePage({ user, onClose }: { user: { name: string; email
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    // In a real app, this would call an API
-    alert('Profile updated successfully!');
+    onSave({ name: name.trim(), email: email.trim(), avatarUrl: avatarUrl || null });
     onClose();
   };
 
@@ -43,17 +41,21 @@ export function EditProfilePage({ user, onClose }: { user: { name: string; email
               </div>
               <div className="avatar-controls">
                 <label className="file-upload-button">
-                  <input type="file" accept="image/*" onChange={(e) => {
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onload = (event) => setAvatarUrl(event.target?.result as string);
-                      reader.readAsDataURL(file);
+                    if (!file) return;
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                      e.currentTarget.value = '';
+                      window.alert('Choose a JPEG, PNG, or WebP image up to 2 MB.');
+                      return;
                     }
+                    const reader = new FileReader();
+                    reader.onload = (event) => setAvatarUrl(event.target?.result as string);
+                    reader.readAsDataURL(file);
                   }} />
                   <span>Change Photo</span>
                 </label>
-                <p className="form-hint">JPG, PNG or WebP. Max 2MB.</p>
+                <p className="form-hint">JPEG, PNG, or WebP. Max 2MB.</p>
               </div>
             </div>
           </div>
@@ -89,25 +91,6 @@ export function EditProfilePage({ user, onClose }: { user: { name: string; email
                   />
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div className="form-section">
-            <h2>Change Password</h2>
-            <div className="form-field">
-              <label htmlFor="password">New Password</label>
-              <div className="input-with-icon">
-                <Lock size={18} />
-                <input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter new password (min 8 characters)"
-                  minLength={8}
-                />
-              </div>
-              <p className="form-hint">Leave blank to keep current password.</p>
             </div>
           </div>
 

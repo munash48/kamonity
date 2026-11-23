@@ -6,10 +6,14 @@ export type UserProfile = {
   email: string;
   avatarUrl?: string | null;
   avatarColor?: string;
+  role?: string;
+  profileComplete?: boolean;
+  mustChangePassword?: boolean;
 };
 
 export type Post = {
   id: number;
+  userId?:number;
   name: string;
   role: string;
   time: string;
@@ -18,11 +22,13 @@ export type Post = {
   votes: number;
   comments: number;
   shares: number;
+  points?: number;
   reportCount?: number;
   voted: boolean;
   avatar: string;
   tone: string;
   media?: { id: number; type: string; url: string; posterUrl: string | null; width: number | null; height: number | null; durationSeconds: number | null } | null;
+  mediaLink?: string | null;
 };
 
 type CommunityState = {

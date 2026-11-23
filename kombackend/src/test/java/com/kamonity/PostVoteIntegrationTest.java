@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -24,13 +25,15 @@ class PostVoteIntegrationTest {
    JsonNode post=json.readTree(posts).get(0); long postId=post.get("id").asLong(); long before=jdbc.queryForObject("SELECT points FROM users WHERE name=?",Long.class,post.get("authorName").asText());
    String users=mvc.perform(get("/api/v1/users")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(); long voter=json.readTree(users).get(0).get("id").asLong();
    String body="{\"userId\":"+voter+"}";
-   mvc.perform(post("/api/v1/posts/"+postId+"/vote").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
-   mvc.perform(post("/api/v1/posts/"+postId+"/vote").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+   String voterName=jdbc.queryForObject("SELECT name FROM users WHERE id=?",String.class,voter);
+   var signedIn=SecurityMockMvcRequestPostProcessors.user(voterName).roles("USER");
+   mvc.perform(post("/api/v1/posts/"+postId+"/vote").with(signedIn).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+   mvc.perform(post("/api/v1/posts/"+postId+"/vote").with(signedIn).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
    org.junit.jupiter.api.Assertions.assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM post_votes WHERE user_id=? AND post_id=?",Integer.class,voter,postId));
    org.junit.jupiter.api.Assertions.assertEquals(before+1,jdbc.queryForObject("SELECT points FROM users WHERE name=?",Long.class,post.get("authorName").asText()));
    org.junit.jupiter.api.Assertions.assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action='POST_VOTED' AND actor_user_id=?",Integer.class,voter));
    org.junit.jupiter.api.Assertions.assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM point_transactions WHERE reason='POST_VOTED' AND actor_user_id=?",Integer.class,voter));
-   mvc.perform(post("/api/v1/posts/"+postId+"/comments").contentType(MediaType.APPLICATION_JSON).content("{\"userId\":"+voter+",\"content\":\"A timestamped comment\"}"))
+   mvc.perform(post("/api/v1/posts/"+postId+"/comments").with(signedIn).contentType(MediaType.APPLICATION_JSON).content("{\"userId\":"+voter+",\"content\":\"A timestamped comment\"}"))
        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.authorName").exists())
        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.createdAt").exists());

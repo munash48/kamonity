@@ -16,6 +16,14 @@ public class User {
     private String email;
 
     private int points = 0;
+    @Column(name="password_hash", length=100) private String passwordHash;
+    @Column(nullable=false,length=20) private String role="USER";
+    @Column(nullable=false,length=30) private String status="ACTIVE";
+    @Column(length=40,unique=true) private String phone;
+    @Column(name="must_change_password",nullable=false) private boolean mustChangePassword=false;
+    @Column(name="profile_complete",nullable=false) private boolean profileComplete=true;
+    @Column(name="failed_attempts",nullable=false) private int failedAttempts=0;
+    @Column(name="locked_until") private java.time.Instant lockedUntil;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private java.time.Instant createdAt = java.time.Instant.now();
@@ -38,6 +46,14 @@ public class User {
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
 
+    public String getPasswordHash(){return passwordHash;} public void setPasswordHash(String v){passwordHash=v;}
+    public String getRole(){return role;} public void setRole(String v){role=v;}
+    public String getStatus(){return status;} public void setStatus(String v){status=v;}
+    public String getPhone(){return phone;} public void setPhone(String v){phone=v;}
+    public boolean isMustChangePassword(){return mustChangePassword;} public void setMustChangePassword(boolean v){mustChangePassword=v;}
+    public boolean isProfileComplete(){return profileComplete;} public void setProfileComplete(boolean v){profileComplete=v;}
+    public int getFailedAttempts(){return failedAttempts;} public void setFailedAttempts(int v){failedAttempts=v;}
+    public java.time.Instant getLockedUntil(){return lockedUntil;} public void setLockedUntil(java.time.Instant v){lockedUntil=v;}
     public int getPoints() { return points; }
     public void setPoints(int points) { this.points = points; }
     public void addPoints(int points) { this.points += points; }

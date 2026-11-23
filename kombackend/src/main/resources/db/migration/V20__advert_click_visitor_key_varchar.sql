@@ -1,0 +1,1 @@
+ALTER TABLE advert_clicks MODIFY COLUMN visitor_key VARCHAR(64) NOT NULL;

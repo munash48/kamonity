@@ -1,0 +1,3 @@
+package com.kamonity.repository;
+import com.kamonity.model.AuthSession;import org.springframework.data.jpa.repository.JpaRepository;import java.time.Instant;import java.util.Optional;
+public interface AuthSessionRepository extends JpaRepository<AuthSession,Long>{@org.springframework.data.jpa.repository.Query("select s from AuthSession s join fetch s.user where s.tokenHash = :tokenHash and s.revokedAt is null and s.expiresAt > :now") Optional<AuthSession> findActiveWithUser(@org.springframework.data.repository.query.Param("tokenHash")String tokenHash,@org.springframework.data.repository.query.Param("now")Instant now);Optional<AuthSession> findByTokenHashAndRevokedAtIsNullAndExpiresAtAfter(String tokenHash,Instant now);}

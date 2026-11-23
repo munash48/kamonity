@@ -10,7 +10,10 @@ public class PostReport {
  @Column(length=1000) private String details;
  @Column(name="points_deducted",nullable=false) private int pointsDeducted=0;
  @Column(name="created_at",nullable=false,updatable=false) private Instant createdAt=Instant.now();
+ @Column(name="review_status",nullable=false,length=20) private String reviewStatus="OPEN";
+ @Column(name="reviewed_at") private Instant reviewedAt;
+ @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="reviewed_by_user_id") private User reviewedBy;
  protected PostReport(){}
  public PostReport(Post post,User reporter,String reasonCode,String details){this.post=post;this.reporter=reporter;this.reasonCode=reasonCode;this.details=details;}
- public Long getId(){return id;} public Post getPost(){return post;} public User getReporter(){return reporter;} public String getReasonCode(){return reasonCode;} public String getDetails(){return details;} public int getPointsDeducted(){return pointsDeducted;} public Instant getCreatedAt(){return createdAt;} public void deductPoint(){pointsDeducted=1;} public void restoreDeduction(){pointsDeducted=0;}
+ public Long getId(){return id;} public Post getPost(){return post;} public User getReporter(){return reporter;} public String getReasonCode(){return reasonCode;} public String getDetails(){return details;} public int getPointsDeducted(){return pointsDeducted;} public Instant getCreatedAt(){return createdAt;} public String getReviewStatus(){return reviewStatus;} public Instant getReviewedAt(){return reviewedAt;} public User getReviewedBy(){return reviewedBy;} public void review(String status,User reviewer){reviewStatus=status;reviewedBy=reviewer;reviewedAt=Instant.now();} public void deductPoint(){pointsDeducted=1;} public void restoreDeduction(){pointsDeducted=0;}
 }

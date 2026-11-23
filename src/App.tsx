@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CalendarDays, Compass, Crown, Home, Moon, Plus, Search, Sun, Users, Video, LogOut, User, Settings, HelpCircle, Edit } from 'lucide-react';
-import { communityApi, type LeaderboardEntry, type NotificationItem, type PostComment, type UploadedMedia } from './api';
+import { Bell, CalendarDays, Crown, Home, Image as ImageIcon, Moon, Plus, Search, Sun, Users, Video, LogOut, User, Settings, HelpCircle, Edit } from 'lucide-react';
+import { communityApi, type Advert, type DemoUser, type LeaderboardEntry, type NotificationItem, type PostComment, type UploadedMedia } from './api';
 import { useCommunity, type Post } from './store';
 import { formatRelativeTime } from './time';
 import { PostComposer, PostComposerState } from './components/PostComposer';
@@ -10,25 +10,50 @@ import { EditProfilePage } from './components/EditProfilePage';
 import { PreferencesPage } from './components/PreferencesPage';
 import { NotificationsPage } from './components/NotificationsPage';
 import { HelpPage } from './components/HelpPage';
+import { AdvertStack } from './components/AdvertStack';
+import { ChatPanel } from './components/ChatPanel';
+import { ModuleSuggestionModal } from './components/ModuleSuggestionModal';
+import { AdvertiserModal } from './components/AdvertiserModal';
+import { AuthPage } from './components/AuthPage';
+import { ProfileCompletionPage, type CompleteProfile } from './components/ProfileCompletionPage';
+import { AdminDashboard } from './components/AdminDashboard';
+import { HighlightedText } from './components/HighlightedText';
 
-const tabs = ['Feed', 'Trending', 'Groups', 'Events', 'Videos', 'Advertisements'];
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces (Rent)', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'Web-pages', 'Markets', 'Assets (Registry)', 'My Profile', 'Settings'];
+const tabs = ['Feed', 'Groups', 'Events', 'Videos', 'Photos', 'Advertisements'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces (Rent)', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'Web-pages', 'Markets', 'Assets (Registry)', 'My Online CV', 'Settings'];
 const initials = (s: string) => s.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
 
 function Face({ name }: { name: string }) {
   return <span className="avatar avatar-lavender">{initials(name)}</span>;
 }
 
-function Modal({ title, close, children }: { title: string; close: () => void; children: React.ReactNode }) {
+function Modal({ title, close, children }: { title?: string; close: () => void; children: React.ReactNode }) {
   return (
     <div className="post-modal-backdrop" onClick={close}>
       <section className="post-modal" onClick={e => e.stopPropagation()}>
-        <button className="post-modal-close" onClick={close}>Close</button>
-        <h2>{title}</h2>
+        <div className="post-modal-header">
+          {title && <h2>{title}</h2>}
+          <button className="post-modal-close" onClick={close}>✕</button>
+        </div>
         {children}
       </section>
     </div>
   );
+}
+
+function PostMedia({ post }: { post: Post }) {
+  const link = post.mediaLink;
+  const pathname = link ? new URL(link, window.location.href).pathname.toLowerCase() : '';
+  const imageLink = /\.(avif|gif|jpe?g|png|webp|bmp)$/.test(pathname);
+  const videoLink = /\.(m3u8|mp4|mov|ogv|webm)$/.test(pathname);
+
+  return <>
+    {post.media?.type === 'PHOTO' && <img className="post-media" src={post.media.url} alt="Post attachment" loading="lazy" />}
+    {post.media?.type === 'REEL' && <video className="post-media" src={post.media.url} poster={post.media.posterUrl || undefined} controls playsInline preload="metadata" />}
+    {link && imageLink && <img className="post-media" src={link} alt="Linked post media" loading="lazy" />}
+    {link && videoLink && <video className="post-media" src={link} controls playsInline preload="metadata" />}
+    {link && !imageLink && !videoLink && <iframe className="post-media post-media-embed" src={link} title="Embedded post media" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />}
+  </>;
 }
 
 function Reel({ media, reduced }: { media: UploadedMedia; reduced: boolean }) {
@@ -57,10 +82,16 @@ function Reel({ media, reduced }: { media: UploadedMedia; reduced: boolean }) {
 }
 
 export default function App() {
-  const { dark, toggleTheme, activeTab, setTab, activeModule, setModule, posts, setPosts, setApiConnected, currentUser, setCurrentUser } = useCommunity();
-  const [userId, setUserId] = useState(() => Number(localStorage.getItem('kommunity-demo-user-id') || 1));
-  const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
+  const { dark, toggleTheme, activeTab, setTab, activeModule, setModule, posts, setPosts, setApiConnected, currentUser, setCurrentUser, chatOpen, setChatOpen } = useCommunity();
+  const [userId, setUserId] = useState(0);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [profileGateOpen, setProfileGateOpen] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const profileDraft: CompleteProfile = {dateOfBirth:'',gender:'',country:'',districtOrCity:'',occupation:'',bio:'',interestTags:''};
   const [reels, setReels] = useState<UploadedMedia[]>([]);
+  const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
+  const [adverts, setAdverts] = useState<Advert[]>([]);
+  const [advertiserOpen, setAdvertiserOpen] = useState(false);
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteKind, setInviteKind] = useState<'email' | 'whatsapp'>('email');
@@ -95,44 +126,76 @@ export default function App() {
   const [reportReason, setReportReason] = useState('');
 
   const [profilePage, setProfilePage] = useState<'profile' | 'edit' | 'preferences' | 'notifications' | 'help' | null>(null);
+  const [viewedUser,setViewedUser]=useState<{id:number;name:string;email?:string}|null>(null);
+  const [communityUsers,setCommunityUsers]=useState<DemoUser[]>([]);
 
   const [query, setQuery] = useState('');
+  const [suggestionOpen, setSuggestionOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const suggestionTriggerRef = useRef<HTMLButtonElement>(null);
+  const [suggestionMessage, setSuggestionMessage] = useState('');
+  const [suggestionSuccess, setSuggestionSuccess] = useState(false);
+  const [suggestionBusy, setSuggestionBusy] = useState(false);
+  const [adminDetail, setAdminDetail] = useState<import('./api').AdminSuggestionDetail | null>(null);
+  const [adminRole, setAdminRole] = useState(false);
+  const [adminSuggestions, setAdminSuggestions] = useState<import('./api').AdminSuggestion[]>([]);
+  const [adminSuggestionQuery, setAdminSuggestionQuery] = useState('');
+  const [adminSuggestionError, setAdminSuggestionError] = useState('');
+  const [adminStatus, setAdminStatus] = useState('NEW');
+  const [adminFrom, setAdminFrom] = useState('');
+  const [adminTo, setAdminTo] = useState('');
+  const [selectedAdminIds, setSelectedAdminIds] = useState<number[]>([]);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<import('./api').AdminSuggestion | null>(null);
+  const [adminNote, setAdminNote] = useState('');
+  const [primarySuggestionId, setPrimarySuggestionId] = useState('');
+  const [visiblePostCount, setVisiblePostCount] = useState(10);
+  const showMoreRef = useRef<HTMLDivElement>(null);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
     Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const token = localStorage.getItem('kommunity-access-token');
+    if (!token) return;
+    try {
+      JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    } catch { /* expired or malformed tokens are rejected by the API */ }
   }, [dark]);
+  const installSession = (session: import('./api').AuthUser) => {
+    localStorage.setItem('kommunity-access-token', session.accessToken);
+    setUserId(session.id);
+    setCurrentUser({id:session.id,name:session.name,email:session.email,avatarUrl:null,role:session.role,profileComplete:session.profileComplete,mustChangePassword:session.mustChangePassword});
+    setAdminRole(session.role==='ADMIN');
+    if(session.mustChangePassword){setError('This account requires a password change before continuing.');return;}
+    setProfileGateOpen(!session.profileComplete);
+    if(!session.profileComplete)setTab('Coming Soon');
+    if(session.role==='ADMIN'||session.role==='STAFF')setTab('Admin');
+  };
 
   useEffect(() => {
-    localStorage.setItem('kommunity-demo-user-id', String(userId));
-  }, [userId]);
+    const token=localStorage.getItem('kommunity-access-token');
+    if(!token){setAuthChecked(true);return;}
+    communityApi.getMe(token).then(installSession).catch(err=>{if(err instanceof Error&&err.message.startsWith('401 ')){localStorage.removeItem('kommunity-access-token');setCurrentUser(null);setUserId(0);}else setError('Could not verify your session. Please retry without signing out.');}).finally(()=>setAuthChecked(true));
+  }, []);
 
   useEffect(() => {
-    let alive = true;
-    Promise.all([communityApi.getPosts(), communityApi.getUsers(), communityApi.getLeaderboard()])
-      .then(([p, u, l]) => {
-        if (!alive) return;
-        setPosts(p);
-        setLeaders(l);
-        setApiConnected(true);
-        if (u.length && !u.some(x => x.id === userId)) setUserId(u[0].id);
-        // Set current user profile
-        const user = u.find(x => x.id === userId);
-        if (user) {
-          setCurrentUser({
-            id: user.id,
-            name: user.name,
-            email: `${user.name.toLowerCase().replace(/\s+/g, '.')}@kommunity.app`,
-            avatarUrl: null,
-            avatarColor: undefined,
-          });
-        }
-      })
-      .catch(() => setApiConnected(false));
-    return () => { alive = false; };
-  }, [setPosts, setApiConnected, userId, setCurrentUser]);
+    let viewerKey=localStorage.getItem('kommunity-ad-viewer-key');
+    if(!viewerKey){viewerKey=crypto.randomUUID();localStorage.setItem('kommunity-ad-viewer-key',viewerKey);}
+    let alive=true;
+    const refreshHome=async()=>{try{const [p,l,a,u]=await Promise.all([communityApi.getPosts(),communityApi.getLeaderboard(),communityApi.getActiveAdverts(viewerKey||undefined),communityApi.getUsers()]);if(!alive)return;setPosts(p);setLeaders(l);setAdverts(a);setCommunityUsers(u);setApiConnected(true);}catch{if(alive)setApiConnected(false);}};
+    void refreshHome();
+    const timer=window.setInterval(()=>void refreshHome(),180000);
+    return()=>{alive=false;window.clearInterval(timer);};
+  },[setPosts,setApiConnected]);
+
+  const recordAdvertClick=(advertId:number)=>{const key=localStorage.getItem('kommunity-ad-viewer-key')||crypto.randomUUID();localStorage.setItem('kommunity-ad-viewer-key',key);void communityApi.recordAdvertClick(advertId,key).catch(()=>{});};
+
+  useEffect(() => {
+    const openAdminSuggestions=()=>{void loadAdminSuggestions().then(()=>setAdminOpen(true));};
+    window.addEventListener('kommunity:open-suggestion-admin',openAdminSuggestions);
+    return()=>window.removeEventListener('kommunity:open-suggestion-admin',openAdminSuggestions);
+  },[]);
 
   useEffect(() => {
     if (activeTab === 'Videos') {
@@ -155,6 +218,7 @@ export default function App() {
   };
 
   const notices = async () => {
+    if(!currentUser){openAuth('login');return;}
     if (noticeOpen) { setNoticeOpen(false); return; }
     setNoticeOpen(true);
     const b = await communityApi.getNotifications(userId);
@@ -166,6 +230,8 @@ export default function App() {
 
   const publish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(!currentUser){openAuth('login');return;}
+    if(!currentUser.profileComplete){setProfileGateOpen(true);return;}
     setBusy(true);
     try {
       let asset: UploadedMedia | undefined;
@@ -173,20 +239,23 @@ export default function App() {
 
       if (file) {
         const kind = file.type.startsWith('video/') ? 'reel' : 'photo';
-        asset = await communityApi.uploadMedia(userId, kind, file, composerState.trimStart, composerState.trimEnd);
-        if (asset.status === 'FAILED') throw Error(asset.failureReason || 'Media failed');
-        if (asset.status === 'PROCESSING') {
-          setError('Reel processing; it appears in Videos when ready.');
-          setComposerState(s => ({ ...s, file: null, text: '' }));
-          return;
+        asset = await communityApi.uploadMedia(userId, kind, file, composerState.trimStart, composerState.trimEnd,localStorage.getItem('kommunity-access-token')||undefined);
+        const processingStarted = Date.now();
+        while (asset.status === 'PROCESSING' && Date.now() - processingStarted < 120000) {
+          await new Promise(resolve => window.setTimeout(resolve, 1500));
+          asset = await communityApi.getMedia(asset.id);
         }
+        if (asset.status === 'FAILED') throw Error(asset.failureReason || 'Media processing failed.');
+        if (asset.status !== 'READY') throw Error('Media is still processing. Keep the draft and try again shortly.');
         setMedia(asset);
       }
 
-      const body = text.trim() || composerState.url.trim() || (asset ? 'Media attachment' : '');
+      const textBody = text.trim();
+      const mediaUrl = composerState.url.trim();
+      const body = [textBody, mediaUrl].filter(Boolean).join('\n') || (asset ? 'Media attachment' : '');
       if (!body) return;
 
-      const p = await communityApi.createPost(text.trim() || composerState.url.trim(), userId, asset?.id);
+      const p = await communityApi.createPost(body, userId, asset?.id,localStorage.getItem('kommunity-access-token')||undefined);
       setPosts([p, ...posts]);
       setComposerState({ text: '', mode: 'text', url: '', file: null, trimStart: 0, trimEnd: 60 });
       setMedia(null);
@@ -210,7 +279,8 @@ export default function App() {
     e.preventDefault();
     if (!details || !commentText.trim()) return;
     try {
-      await communityApi.createComment(details.id, userId, commentText.trim());
+      if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}
+      await communityApi.createComment(details.id, userId, commentText.trim(),localStorage.getItem('kommunity-access-token')||undefined);
       setComments(await communityApi.getComments(details.id));
       setCommentText('');
       await refresh();
@@ -219,13 +289,10 @@ export default function App() {
     }
   };
 
-  const addPlace = () => {
-    alert('Add Place functionality to be implemented');
-  };
-
   const votePost = async (p: Post) => {
     try {
-      await communityApi.vote(p.id, userId);
+      if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}
+      await communityApi.vote(p.id, userId,localStorage.getItem('kommunity-access-token')||undefined);
       await refresh();
     } catch (e) {
       setError(String(e));
@@ -234,7 +301,8 @@ export default function App() {
 
   const sharePost = async (p: Post) => {
     try {
-      await communityApi.sharePost(p.id, userId);
+      if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}
+      await communityApi.sharePost(p.id, userId,localStorage.getItem('kommunity-access-token')||undefined);
       await refresh();
     } catch (e) {
       setError(String(e));
@@ -245,7 +313,8 @@ export default function App() {
     e.preventDefault();
     if (!drafts[p.id]?.trim()) return;
     try {
-      await communityApi.createComment(p.id, userId, drafts[p.id].trim());
+      if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}
+      await communityApi.createComment(p.id, userId, drafts[p.id].trim(),localStorage.getItem('kommunity-access-token')||undefined);
       setDrafts({ ...drafts, [p.id]: '' });
       await refresh();
     } catch (e) {
@@ -267,7 +336,8 @@ export default function App() {
     e.preventDefault();
     if (!reportReason.trim()) return;
     try {
-      await communityApi.reportPost(reportOpen!.id, userId, 'OTHER', reportReason.trim());
+      if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}
+      await communityApi.reportPost(reportOpen!.id, userId, 'OTHER', reportReason.trim(),localStorage.getItem('kommunity-access-token')||undefined);
       await refresh();
       closeReport();
     } catch (e) {
@@ -278,7 +348,8 @@ export default function App() {
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const r = await communityApi.sendInvitation(userId, inviteKind === 'email' ? { email: inviteValue } : { phone: inviteValue });
+      if(!currentUser){openAuth('login');return;}
+      const r = await communityApi.sendInvitation(userId, inviteKind === 'email' ? { email: inviteValue } : { phone: inviteValue },localStorage.getItem('kommunity-access-token')||undefined);
       setInviteMessage(r.message);
       setWaUrl(r.whatsappUrl || '');
       await refresh();
@@ -289,34 +360,124 @@ export default function App() {
 
   const reportPost = (p: Post) => openReport(p);
 
-  const logout = () => {
-    setCurrentUser(null);
-    setUserId(1);
+  const openSuggestion = () => { setSuggestionSuccess(false); setSuggestionMessage(''); setSuggestionOpen(true); };
+  const closeSuggestion = () => setSuggestionOpen(false);
+  const openRegistration = () => { setSuggestionOpen(false); openAuth('register'); };
+
+  const submitModuleSuggestion = async (name: string, description: string) => {
+    setSuggestionBusy(true); setSuggestionMessage('');
+    try {
+      const token = localStorage.getItem('kommunity-access-token') || undefined;
+      await communityApi.suggestModule(userId, name, description, token);
+      setSuggestionSuccess(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('429') || message.includes('TOO_MANY_REQUESTS')) setSuggestionMessage("You have reached today's limit of 3 suggestions. Please try again tomorrow.");
+      else if (message.includes('409') || message.includes('CONFLICT')) setSuggestionMessage('You already sent this suggestion.');
+      else if (message.includes('401') || message.includes('UNAUTHORIZED')) setSuggestionMessage('Please sign in to suggest a module.');
+      else setSuggestionMessage("We couldn't send your suggestion. Please try again.");
+    } finally { setSuggestionBusy(false); }
   };
 
+  const loadAdminSuggestions = async (status = adminStatus, q = adminSuggestionQuery) => {
+    setAdminSuggestionError('');
+    try {
+      const token = localStorage.getItem('kommunity-access-token');
+      if (!token) throw new Error('Admin authentication token is missing.');
+      const page = await communityApi.getAdminModuleSuggestions({ token, status: status || undefined, q: q || undefined, from: adminFrom || undefined, to: adminTo || undefined });
+      setAdminSuggestions(page.items);
+      setSelectedAdminIds(ids => ids.filter(id => page.items.some(item => item.id === id)));
+    } catch (err) { setAdminSuggestionError(err instanceof Error ? err.message : 'Could not load module suggestions.'); }
+  };
+
+  const batchUpdateSuggestions = async (status: string) => {
+    const token = localStorage.getItem('kommunity-access-token');
+    if (!token) { setAdminSuggestionError('Admin authentication token is missing.'); return; }
+    if (!selectedAdminIds.length) { setAdminSuggestionError('Select at least one suggestion.'); return; }
+    if (status === 'DECLINED' && !window.confirm('Decline the selected suggestions? Add a reason to each record in its detail view first.')) return;
+    try {
+      await communityApi.batchUpdateAdminModuleSuggestions(selectedAdminIds, { token, adminUserId: userId, status, adminNote: status === 'DECLINED' ? 'Declined in batch; reason pending admin follow-up.' : undefined });
+      setSelectedAdminIds([]); await loadAdminSuggestions();
+    } catch (err) { setAdminSuggestionError(err instanceof Error ? err.message : 'Batch update failed.'); }
+  };
+
+  const exportAdminSuggestions = async () => {
+    const token = localStorage.getItem('kommunity-access-token');
+    if (!token) { setAdminSuggestionError('Admin authentication token is missing.'); return; }
+    const params = new URLSearchParams();
+    if (adminStatus) params.set('status', adminStatus);
+    if (adminSuggestionQuery) params.set('q', adminSuggestionQuery);
+    if (adminFrom) params.set('from', adminFrom);
+    if (adminTo) params.set('to', adminTo);
+    try {
+      const response = await fetch(`/api/v1/admin/module-suggestions/export?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error(`Export failed (${response.status}).`);
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'module-suggestions.csv'; anchor.click(); URL.revokeObjectURL(url);
+    } catch (err) { setAdminSuggestionError(err instanceof Error ? err.message : 'Could not export suggestions.'); }
+  };
+
+  const updateSuggestionStatus = async (status: string) => {
+    if (!selectedSuggestion) return;
+    const token = localStorage.getItem('kommunity-access-token');
+    if (!token) { setAdminSuggestionError('Admin authentication token is missing.'); return; }
+    if (status === 'DECLINED' && !adminNote.trim()) { setAdminSuggestionError('A decline reason is required.'); return; }
+    if (status === 'DUPLICATE' && !primarySuggestionId) { setAdminSuggestionError('Choose the suggestion to keep.'); return; }
+    if (status === 'DUPLICATE' && Number(primarySuggestionId) === selectedSuggestion.id) { setAdminSuggestionError('Choose a different suggestion to keep.'); return; }
+    try {
+      await communityApi.updateAdminModuleSuggestion(selectedSuggestion.id, { token, adminUserId: userId, status, adminNote: adminNote || undefined, primarySuggestionId: status === 'DUPLICATE' ? Number(primarySuggestionId) : undefined });
+      setSelectedSuggestion(null); setAdminNote(''); setPrimarySuggestionId(''); await loadAdminSuggestions();
+    } catch (err) { setAdminSuggestionError(err instanceof Error ? err.message : 'Could not update suggestion.'); }
+  };
+
+  const saveProfile = (profile: { name: string; email: string; avatarUrl: string | null }) => {
+    const updated = { id: userId, ...profile, avatarColor: currentUser?.avatarColor };
+    localStorage.setItem(`kommunity-profile-${userId}`, JSON.stringify(updated));
+    setCurrentUser(updated);
+  };
+
+  const logout = async () => {
+    const token=localStorage.getItem('kommunity-access-token');
+    if(token)try{await communityApi.logout(token);}catch{/* local logout still clears session */}
+    localStorage.removeItem('kommunity-access-token');
+    setCurrentUser(null);setUserId(0);setAdminRole(false);setProfileGateOpen(false);setAuthChecked(true);
+  };
+
+  const openAuth = (_tab:'login'|'register'='login')=>{window.location.assign('/login');};
+  const saveCompletedProfile = async (profile:CompleteProfile)=>{
+    const token=localStorage.getItem('kommunity-access-token');if(!token)return;
+    try{const session=await communityApi.completeProfile(token,{...profile,interestTags:profile.interestTags.split(',').map(x=>x.trim()).filter(Boolean)});installSession(session);setProfileGateOpen(false);setProfileError('');}
+    catch(err){setProfileError(err instanceof Error?err.message:'Complete all profile fields before posting.');}
+  };
+  const requireLogin = (action:()=>void)=>{if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}action();};
+  const openUserProfile=(target:{id:number;name:string;email?:string})=>{const known=communityUsers.find(person=>person.id===target.id);setViewedUser({id:target.id,name:target.name,email:target.email||known?.email});};
   const handleProfileMenuItem = (page: 'profile' | 'edit' | 'preferences' | 'notifications' | 'help') => {
     setProfilePage(page);
   };
 
-  function HighlightedText({ text, query }: { text: string; query: string }) {
-  if (!query) return <>{text}</>;
-  const parts = text.split(new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
-  return (
-    <>
-      {parts.map((part, i) => (
-        part.toLowerCase() === query.toLowerCase() ? (
-          <mark key={i} className="search-highlight">{part}</mark>
-        ) : (
-          <span key={i}>{part}</span>
-        )
-      ))}
-    </>
-  );
-}
-
 const filtered = useMemo(() => posts.filter(p =>
-    `${p.name} ${p.body}`.toLowerCase().includes(query.toLowerCase())
+    `${p.name} ${p.body} ${p.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())
   ), [posts, query]);
+  const photoPosts = filtered.filter(p => p.media?.type === 'PHOTO' || Boolean(p.mediaLink && /\.(avif|gif|jpe?g|png|webp|bmp)(?:$|[?#])/i.test(p.mediaLink)));
+  const tabPosts = activeTab === 'Photos' ? photoPosts : filtered;
+  const visiblePosts = tabPosts.slice(0, visiblePostCount);
+  const trendingPosts = useMemo(() => [...posts].sort((a, b) => (b.points ?? b.votes) - (a.points ?? a.votes)).slice(0, 5), [posts]);
+
+  useEffect(() => { setVisiblePostCount(10); }, [query, activeTab]);
+  useEffect(() => {
+    if (query || visiblePostCount >= tabPosts.length || !showMoreRef.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisiblePostCount(count => Math.min(count + 10, tabPosts.length));
+    }, { rootMargin: '120px' });
+    observer.observe(showMoreRef.current);
+    return () => observer.disconnect();
+  }, [tabPosts.length, visiblePostCount, query]);
+
+  if(!authChecked)return <main className="auth-page"><section className="auth-card"><p>Checking your database session…</p></section></main>;
+  if(!currentUser)return <AuthPage onAuthenticated={installSession}/>;
+  if(currentUser.mustChangePassword)return <main className="auth-page"><section className="auth-card"><h1>Change your password</h1><p>{error||'Your account must change its password before continuing.'}</p><form onSubmit={async e=>{e.preventDefault();const token=localStorage.getItem('kommunity-access-token');if(!token)return;const form=e.currentTarget;const data=new FormData(form);try{const session=await communityApi.changePassword(token,String(data.get('currentPassword')),String(data.get('newPassword')));installSession(session);}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}}}><label>Current password<input name="currentPassword" type="password" required autoComplete="current-password"/></label><label>New password<input name="newPassword" type="password" required minLength={10} autoComplete="new-password"/></label><button className="primary-button">Change password</button></form><button className="auth-link" onClick={()=>void logout()}>Sign out</button></section></main>;
+  if(profileGateOpen&&!currentUser.profileComplete)return <ProfileCompletionPage initial={profileDraft} onSave={saveCompletedProfile} onSignOut={()=>void logout()} error={profileError}/>;
+  if(currentUser.role==='ADMIN'&&activeTab==='Admin')return <AdminDashboard adminUserId={currentUser.id} user={currentUser} query={query} onQueryChange={setQuery} dark={dark} onToggleTheme={toggleTheme} onSignOut={()=>void logout()}/>;
 
   return (
     <div className="app-shell">
@@ -333,8 +494,8 @@ const filtered = useMemo(() => posts.filter(p =>
           <button className="icon-button" onClick={() => setTab('Feed')} aria-label="Home">
             <Home />
           </button>
-          <button className="icon-button" onClick={() => setTab('Trending')} aria-label="Explore">
-            <Compass />
+          <button className="icon-button" onClick={() => setTab('Photos')} aria-label="Photos">
+            <ImageIcon />
           </button>
           <button className="icon-button" onClick={() => setTab('Groups')} aria-label="Groups">
             <Users />
@@ -355,7 +516,7 @@ const filtered = useMemo(() => posts.filter(p =>
                     setNoticeOpen(false);
                     if (n.deepLink) location.assign(n.deepLink);
                   }}>
-                    {n.message}
+                    <HighlightedText text={n.message}/>
                     <small>{formatRelativeTime(n.createdAt)}</small>
                   </button>
                 ))}
@@ -387,12 +548,16 @@ const filtered = useMemo(() => posts.filter(p =>
             <div className="side-heading">YOUR KOMMUNITY</div>
             {modules.map((m, i) => (
               <button key={m} className={`menu-item ${activeModule === m ? 'menu-active' : ''}`}
-                onClick={() => { setModule(m); setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
+                onClick={() => { setModule(m); if (m === 'My Online CV') setProfilePage('profile'); else setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
                 <span className="menu-icon">{i === 0 ? <Crown size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>
               </button>
             ))}
           </section>
+          <button className="module-suggestion-launcher" ref={suggestionTriggerRef} onClick={openSuggestion}>
+            <Plus size={16} /> Suggest new module
+          </button>
+          {adminRole && <button className="module-admin-launcher" onClick={async () => { await loadAdminSuggestions(); setAdminOpen(true); }}>Admin Dashboard · Module Suggestions</button>}
         </aside>
 
         <section className="feed-column">
@@ -401,7 +566,7 @@ const filtered = useMemo(() => posts.filter(p =>
               <span className="eyebrow">KOMMUNITY · YOUR NETWORK</span>
               <h1>Your community, <em>in motion.</em></h1>
             </div>
-            <button className="outline-button" onClick={() => setInviteOpen(true)}>
+            <button className="outline-button" onClick={() => requireLogin(()=>setInviteOpen(true))}>
               <Plus size={14} /> Invite
             </button>
           </div>
@@ -441,31 +606,23 @@ const filtered = useMemo(() => posts.filter(p =>
               )}
 
               <div className="posts-list">
-                {filtered.map(p => (
+                {visiblePosts.map(p => (
                   <article className="post-card" key={p.id}>
                     <header className="post-header">
-                      <Face name={p.name} />
+                      <button type="button" className="post-author-profile-button" aria-label={`Open ${p.name} profile`} onClick={()=>{const match=communityUsers.find(person=>person.name===p.name);const targetId=p.userId??match?.id;if(targetId)openUserProfile({id:targetId,name:p.name,email:match?.email});}}><Face name={p.name}/></button>
                       <div className="post-author">
-                        <b>{p.name}</b>{' '}
-                        <small>{p.time}</small>
+                        <b><button type="button" className="profile-name-link" onClick={()=>{const match=communityUsers.find(person=>person.name===p.name);const targetId=p.userId??match?.id;if(targetId)openUserProfile({id:targetId,name:p.name,email:match?.email});}}>{p.name}</button></b>
+                        <span className="post-time">{p.time}</span>
                       </div>
                     </header>
 
-                    <button className="post-body post-body-open" onClick={() => void openDetails(p)}>
-                      {query ? (
+                    {p.body && (
+                      <button className="post-body post-body-open" onClick={() => void openDetails(p)}>
                         <HighlightedText text={p.body} query={query} />
-                      ) : (
-                        <> {p.body} · Details </>
-                      )}
-                    </button>
-
-                    {p.media && (
-                      p.media.type === 'PHOTO' ? (
-                        <img className="post-media" src={p.media.url} alt="Post media" />
-                      ) : (
-                        <video className="post-media" src={p.media.url} poster={p.media.posterUrl || undefined} controls muted playsInline />
-                      )
+                      </button>
                     )}
+
+                    <PostMedia post={p} />
 
                     <form className="inline-comment-form" onSubmit={e => void addInlineComment(e, p)}>
                       <input
@@ -492,42 +649,67 @@ const filtered = useMemo(() => posts.filter(p =>
                   </article>
                 ))}
               </div>
+              {!query && visiblePostCount < tabPosts.length && (
+                <div className="feed-show-more" ref={showMoreRef}>
+                  <button className="outline-button" onClick={() => setVisiblePostCount(count => Math.min(count + 10, tabPosts.length))}>Show more posts</button>
+                </div>
+              )}
             </>
           )}
         </section>
 
         <aside className="right-column">
-          <section className="add-place-placeholder" onClick={addPlace}>
-            <Plus className="plus-icon" size={28} />
-            <div className="label">Add Place</div>
+          <section className="adverts-section" style={{ marginTop: 14 }}>
+            <AdvertStack
+              adverts={adverts}
+              onAdClick={recordAdvertClick}
+              showSubmitButton={true}
+              onSubmitClick={() => requireLogin(()=>setAdvertiserOpen(true))}
+            />
           </section>
-          <section className="right-panel" style={{ marginTop: 14 }}>
+
+          <section className="right-panel" style={{ marginTop: 12 }}>
             <h3>Leaderboard</h3>
             {leaders.slice(0, 5).map((u, i) => (
-              <div className="leader-row" key={u.name}>
+              <div className="leader-row" key={u.userId}>
                 <span>{i + 1}</span>
-                <b>{u.name}</b>
+                <button type="button" className="profile-name-link" onClick={()=>openUserProfile({id:u.userId,name:u.name})}>{u.name}</button>
                 <span>{u.points} pts</span>
               </div>
+            ))}
+          </section>
+
+          <section className="right-panel trending-posts-panel">
+            <h3>Trending posts</h3>
+            {trendingPosts.map((post, i) => (
+              <button className="trending-post-row" key={post.id} onClick={() => void openDetails(post)}>
+                <span>{i + 1}</span>
+                <span><b>{post.name}</b><small><HighlightedText text={post.body || 'Media post'}/></small></span>
+                <strong>{post.points ?? post.votes} pts</strong>
+              </button>
             ))}
           </section>
         </aside>
       </main>
 
       {details && (
-        <Modal title={`${details.name}'s post`} close={() => setDetails(null)}>
-          <p>{details.body}</p>
+        <Modal close={() => setDetails(null)}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+            <span className="avatar avatar-lavender">{details.avatar}</span>
+            <div>
+              <b>{details.name}</b>
+              <span className="post-time">{details.time}</span>
+            </div>
+          </div>
+          {details.body && <p><HighlightedText text={details.body}/></p>}
+          <PostMedia post={details} />
           <div className="modal-post-stats">
             <span>{details.votes} votes</span>
             <span>{details.comments} comments</span>
             <span>{details.shares} shares</span>
             <span>{details.reportCount || 0} reports</span>
           </div>
-          {comments.map(c => (
-            <p key={c.id}>
-              <b>{c.authorName}</b>: {c.content} · {formatRelativeTime(c.createdAt)}
-            </p>
-          ))}
+
           <form className="modal-comment-form" onSubmit={commentPost}>
             <div className="modal-comment-input-group">
               <input
@@ -540,6 +722,21 @@ const filtered = useMemo(() => posts.filter(p =>
               <button type="submit" className="primary-button">Comment</button>
             </div>
           </form>
+
+          <div className="post-modal-comments">
+            {[...comments].reverse().map(c => (
+              <div key={c.id} className="post-modal-comment-row">
+                <span className="avatar avatar-peach">{c.authorName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
+                <div className="comment-author">
+                  <div className="comment-byline">
+                    <b>{c.authorName}</b>
+                    <span className="post-time">{formatRelativeTime(c.createdAt)}</span>
+                  </div>
+                  <p><HighlightedText text={c.content}/></p>
+                </div>
+              </div>
+            ))}
+          </div>
         </Modal>
       )}
 
@@ -572,16 +769,10 @@ const filtered = useMemo(() => posts.filter(p =>
         </Modal>
       )}
 
+      {viewedUser&&<Modal title="Community profile" close={()=>setViewedUser(null)}><ProfilePage user={{...viewedUser,viewerId:currentUser?.id??0,token:localStorage.getItem('kommunity-access-token')||''}}/></Modal>}
       {profilePage === 'profile' && currentUser && (
         <Modal title="Profile" close={() => setProfilePage(null)}>
-          <ProfilePage user={{
-            name: currentUser.name,
-            email: currentUser.email,
-            avatarUrl: currentUser.avatarUrl || undefined,
-            avatarColor: currentUser.avatarColor,
-            role: 'Community Member',
-            joinedAt: '2024',
-          }} />
+          <ProfilePage user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl||undefined,avatarColor:currentUser.avatarColor,role:'Community Member',viewerId:currentUser.id,token:localStorage.getItem('kommunity-access-token')||''}} />
         </Modal>
       )}
 
@@ -592,7 +783,7 @@ const filtered = useMemo(() => posts.filter(p =>
             email: currentUser.email,
             avatarUrl: currentUser.avatarUrl || undefined,
             avatarColor: currentUser.avatarColor,
-          }} onClose={() => setProfilePage(null)} />
+          }} onSave={saveProfile} onClose={() => setProfilePage(null)} />
         </Modal>
       )}
 
@@ -613,6 +804,27 @@ const filtered = useMemo(() => posts.filter(p =>
           <HelpPage onClose={() => setProfilePage(null)} />
         </Modal>
       )}
+
+      {advertiserOpen && currentUser && <AdvertiserModal userId={userId} onClose={() => setAdvertiserOpen(false)} onChanged={async()=>{setAdverts(await communityApi.getActiveAdverts());}} />}
+      <ModuleSuggestionModal open={suggestionOpen} busy={suggestionBusy} error={suggestionMessage} success={suggestionSuccess} onSubmit={submitModuleSuggestion} onClose={closeSuggestion} onRegister={openRegistration} signedIn={Boolean(currentUser)} />
+      {adminOpen && <Modal title="Admin Dashboard · Module Suggestions" close={() => setAdminOpen(false)}>
+        <div className="admin-module-suggestions">
+          <div className="admin-suggestion-filters">
+            <select aria-label="Filter by status" value={adminStatus} onChange={e => { setAdminStatus(e.target.value); void loadAdminSuggestions(e.target.value); }}><option value="">All statuses</option>{['NEW','UNDER_REVIEW','PLANNED','DECLINED','DUPLICATE'].map(status=><option key={status}>{status}</option>)}</select>
+            <input aria-label="Search suggestions" placeholder="Search suggestions" value={adminSuggestionQuery} onChange={e=>setAdminSuggestionQuery(e.target.value)} />
+            <input aria-label="From date" type="date" value={adminFrom} onChange={e=>setAdminFrom(e.target.value)} />
+            <input aria-label="To date" type="date" value={adminTo} onChange={e=>setAdminTo(e.target.value)} />
+            <button className="outline-button" onClick={()=>void loadAdminSuggestions()}>Apply filters</button>
+            <button className="outline-button" onClick={()=>void exportAdminSuggestions()}>Export CSV</button>
+          </div>
+          <div className="admin-batch-actions"><label><input type="checkbox" checked={adminSuggestions.length>0&&adminSuggestions.every(item=>selectedAdminIds.includes(item.id))} onChange={e=>setSelectedAdminIds(e.target.checked?adminSuggestions.map(item=>item.id):[])} /> Select page</label><button disabled={!selectedAdminIds.length} onClick={()=>void batchUpdateSuggestions('UNDER_REVIEW')}>Batch: under review</button><button disabled={!selectedAdminIds.length} onClick={()=>void batchUpdateSuggestions('PLANNED')}>Batch: planned</button></div>
+          {adminSuggestionError&&<p role="alert">{adminSuggestionError}</p>}
+          <div className="admin-suggestion-list">{adminSuggestions.map(item=><div className="admin-suggestion-row" key={item.id}><input aria-label={`Select ${item.name}`} type="checkbox" checked={selectedAdminIds.includes(item.id)} onChange={e=>setSelectedAdminIds(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))}/><button className="admin-suggestion-open" onClick={async()=>{setSelectedSuggestion(item);setAdminNote(item.adminNote||'');const token=localStorage.getItem('kommunity-access-token');if(token){try{setAdminDetail(await communityApi.getAdminModuleSuggestion(item.id,token));}catch(err){setAdminSuggestionError(err instanceof Error?err.message:'Could not load suggestion details.');}}}}><span><b>{item.name}</b><small>{item.supporterCount} supporters · {new Date(item.createdAt).toLocaleDateString()}</small></span><strong>{item.status}</strong></button></div>)}</div>
+          {selectedSuggestion&&<section className="admin-suggestion-detail"><h3>{selectedSuggestion.name}</h3><p>{selectedSuggestion.description}</p><p>Suggested by {adminDetail?.suggester || 'Loading…'} · {selectedSuggestion.supporterCount} supporters · {new Date(selectedSuggestion.createdAt).toLocaleString()}</p><label>Admin note<textarea value={adminNote} maxLength={500} onChange={e=>setAdminNote(e.target.value)}/></label><label>Primary suggestion<select value={primarySuggestionId} onChange={e=>setPrimarySuggestionId(e.target.value)}><option value="">Choose primary suggestion</option>{adminSuggestions.filter(x=>x.nameNormalized===selectedSuggestion.nameNormalized&&x.id!==selectedSuggestion.id).map(x=><option key={x.id} value={x.id}>{x.name} · #{x.id}</option>)}</select></label><div className="admin-suggestion-actions"><button onClick={()=>void updateSuggestionStatus('UNDER_REVIEW')}>Mark under review</button><button onClick={()=>void updateSuggestionStatus('PLANNED')}>Mark planned</button><button onClick={()=>void updateSuggestionStatus('DECLINED')}>Decline</button><button onClick={()=>void updateSuggestionStatus('DUPLICATE')}>Mark duplicate</button></div><h4>Linked suggestions</h4>{adminSuggestions.filter(x=>x.nameNormalized===selectedSuggestion.nameNormalized).map(x=><p key={x.id}>{x.name} · #{x.id} · {x.status} · {new Date(x.createdAt).toLocaleDateString()}</p>)}<h4>Status history</h4>{adminDetail?.audit.map((row,i)=><p key={i}>{row.oldStatus} → {row.newStatus} · {row.admin} · {new Date(row.createdAt).toLocaleString()} {row.note}</p>)}</section>}
+        </div>
+      </Modal>}
+      <ChatPanel open={chatOpen} userId={userId} userName={currentUser?.name || 'Community member'} onClose={() => setChatOpen(false)} />
+      {!chatOpen && <button className="chat-launcher" aria-label="Open community chat" onClick={() => setChatOpen(true)}><Users size={18} /><span>Community chat</span></button>}
     </div>
   );
 }
