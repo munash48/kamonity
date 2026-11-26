@@ -37,8 +37,8 @@ public class UserPreferencesController {
  @PutMapping("/{userId}/settings") @Transactional public SettingsResponse putSettings(@PathVariable Long userId,@RequestBody SettingsUpdate body){requireUser(userId);settings.ensureExists(userId);UserSettings s=settings.findById(userId).orElseThrow();s.setMuteWalletReminders(body.muteWalletReminders());return new SettingsResponse(s.getUserId(),s.isMuteWalletReminders(),s.getUpdatedAt());}
  private void requireUser(Long id){if(!users.existsById(id))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found");}
  public record FollowUpdate(Boolean notifyPosts,Boolean notifyComments,Boolean notifyVotes,Boolean notifyReports){}
- public record FollowStats(Long userId,String name,String email,String role,int points,long followerCount,long followingCount,boolean following){}
- public record PublicProfile(Long userId,String name,String role,int points,long followerCount,long followingCount){}
+ public record FollowStats(Long userId,String name,String email,String role,double points,long followerCount,long followingCount,boolean following){}
+ public record PublicProfile(Long userId,String name,String role,double points,long followerCount,long followingCount){}
  public record FollowResponse(Long userId,String name,boolean notifyPosts,boolean notifyComments,boolean notifyVotes,boolean notifyReports,Instant createdAt){}
  public record SettingsUpdate(@NotNull Boolean muteWalletReminders){}
  public record SettingsResponse(Long userId,boolean muteWalletReminders,Instant updatedAt){}

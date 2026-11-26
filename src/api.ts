@@ -4,6 +4,9 @@ import { formatRelativeTime } from './time';
 export type LeaderboardEntry = { userId: number; name: string; points: number };
 export type DemoUser = { id: number; name: string; points: number; email?:string };
 export type FollowStats = {userId:number;followerCount:number;followingCount:number;following:boolean};
+export type CommunityGroup={id:number;name:string;description:string|null;ownerId:number;ownerName:string;memberCount:number;topicId?:number|null;topicTitle?:string|null;joined?:boolean;rejected?:boolean;isOwner?:boolean;topic?:GroupTopic|null;replies?:GroupReply[]};
+export type GroupTopic={id:number;title:string;body:string;status:string;createdAt:string;editedAt?:string|null;mediaAssetId?:number|null};
+export type GroupReply={id:number;topicId:number;parentId:number|null;level:number;authorId:number;authorName:string;body:string;status:string;createdAt:string;editedAt?:string|null;likes:number;rejects:number;myReaction?:string|null;replies?:GroupReply[]};
 export type PostComment = { id: number; userId: number; authorName: string; content: string; createdAt: string };
 export type PublicProfile = {userId:number;name:string;role:string;points:number;followerCount:number;followingCount:number};
 export type InvitationResponse = { invitationId: number; unique: boolean; message: string; whatsappUrl: string | null };
@@ -47,6 +50,7 @@ export type Advert = {
   paymentCurrency?: string;
   clickCount?: number;
   expiresAt?: string | null;
+  paymentUsage?: {paymentVerified:boolean;totalPaidDays:number;remainingDays:number;totalAmountPaid:number;amountUsed:number;amountNotUsed:number;currency:string};
 };
 
 export type AuthUser = { id: number; name: string; email: string; role: string; status: string; profileComplete: boolean; mustChangePassword: boolean; accessToken: string };
@@ -110,6 +114,23 @@ export const communityApi = {
   followUser(userId:number,token:string):Promise<FollowStats>{return request<FollowStats>(`/users/${userId}/follow`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});},
   unfollowUser(userId:number,token:string):Promise<FollowStats>{return request<FollowStats>(`/users/${userId}/follow`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});},
   getUserVotes(userId: number): Promise<number[]> { return request<number[]>(`/users/${userId}/votes`); },
+  getGroups(token:string,q=''):Promise<CommunityGroup[]>{return request<CommunityGroup[]>(`/groups?q=${encodeURIComponent(q)}`,{headers:{Authorization:`Bearer ${token}`}});},
+  getGroup(id:number,token:string):Promise<CommunityGroup>{return request<CommunityGroup>(`/groups/${id}`,{headers:{Authorization:`Bearer ${token}`}});},
+  createGroup(input:{name:string;description?:string},token:string):Promise<CommunityGroup>{return request<CommunityGroup>('/groups',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  renameGroup(id:number,input:{name:string;description?:string},token:string):Promise<CommunityGroup>{return request<CommunityGroup>(`/groups/${id}`,{method:'PATCH',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  deleteGroup(id:number,token:string):Promise<{deleted:boolean}>{return request(`/groups/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});},
+  groupAction(id:number,action:'join'|'leave'|'reject',token:string):Promise<CommunityGroup|{left:boolean}|{rejected:boolean}>{return request(`/groups/${id}/${action}`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});},
+  getGroupTopicStack(id:number,token:string):Promise<GroupTopic[]>{return request(`/groups/${id}/topics/stack`,{headers:{Authorization:`Bearer ${token}`}});},
+  postGroupTopic(id:number,input:{title:string;body:string;mediaAssetId?:number},token:string):Promise<CommunityGroup>{return request(`/groups/${id}/topics`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  updateGroupTopic(id:number,topicId:number,input:{title:string;body:string},token:string):Promise<CommunityGroup>{return request(`/groups/${id}/topics/${topicId}`,{method:'PATCH',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  deleteGroupTopic(id:number,topicId:number,token:string):Promise<{deleted:boolean;group:CommunityGroup}>{return request(`/groups/${id}/topics/${topicId}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});},
+  addGroupReply(id:number,topicId:number,body:string,token:string,parentId?:number):Promise<GroupReply>{return request(`/groups/${id}/topics/${topicId}/replies`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({body,parentId})});},
+  updateGroupReply(id:number,body:string,token:string):Promise<GroupReply>{return request(`/group-replies/${id}`,{method:'PATCH',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({body})});},
+  deleteGroupReply(id:number,token:string):Promise<{deleted:boolean}>{return request(`/group-replies/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});},
+  reactGroupReply(id:number,value:'LIKE'|'REJECT',token:string):Promise<{id:number;likes:number;rejects:number;score:number}>{return request(`/group-replies/${id}/reaction`,{method:'PUT',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({value})});},
+  removeGroupReaction(id:number,token:string):Promise<{id:number;likes:number;rejects:number;score:number}>{return request(`/group-replies/${id}/reaction`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});},
+  reportGroupTopic(groupId:number,topicId:number,input:{reasonCode:string;details?:string},token:string):Promise<{reported:boolean}>{return request(`/groups/${groupId}/topics/${topicId}/report`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  reportGroupReply(id:number,input:{reasonCode:string;details?:string},token:string):Promise<{reported:boolean}>{return request(`/group-replies/${id}/report`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
   async createPost(content: string, authorId: number, mediaAssetId?: number, token?: string): Promise<Post> {
     return mapPost(await request<ApiPost>('/posts', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : undefined, body: JSON.stringify({ authorId, content, mediaAssetId }) }));
   },
@@ -182,7 +203,7 @@ export const communityApi = {
   getActiveAdverts(viewerKey?:string): Promise<Advert[]> { const query=viewerKey?`?viewer=${encodeURIComponent(viewerKey)}`:'';return request<Advert[]>(`/adverts/active${query}`); },
   recordAdvertClick(advertId:number,viewerKey:string):Promise<{recorded:boolean;clicks:number}>{return request<{recorded:boolean;clicks:number}>(`/adverts/${advertId}/click`,{method:'POST',headers:{'X-Viewer-Key':viewerKey}});},
   getAdPricePerDay(): Promise<{ pricePerDayUgx: number }> { return request<{ pricePerDayUgx: number }>('/adverts/pricing'); },
-  getMyAdverts(userId: number): Promise<Advert[]> { return request<Advert[]>(`/adverts/mine?userId=${userId}`); },
+  getMyAdverts(userId: number,token?:string): Promise<Advert[]> { return request<Advert[]>(`/adverts/mine?userId=${userId}`,{headers:token?{Authorization:`Bearer ${token}`}:{}}); },
   async createUserAdvert(userId: number, values: { title: string; description: string; linkUrl: string; image: File; durationDays: number; transactionDetails: string }, token?: string): Promise<Advert> {
     const form = new FormData(); form.append('title', values.title); form.append('description', values.description); form.append('linkUrl', values.linkUrl); form.append('durationDays', String(values.durationDays)); form.append('transactionDetails', values.transactionDetails); form.append('file', values.image);
     const response = await fetch(`/api/v1/adverts/mine?userId=${userId}`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : undefined, body: form });

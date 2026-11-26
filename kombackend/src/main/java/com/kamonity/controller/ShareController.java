@@ -31,5 +31,5 @@ public class ShareController {
   return new ShareResponse(postId,sharer.getPoints(),author.getPoints());
  }
  public record ShareRequest(@NotNull Long userId){}
- public record ShareResponse(Long postId,int sharerPoints,int authorPoints){}
+ public record ShareResponse(Long postId,double sharerPoints,double authorPoints){}
 }

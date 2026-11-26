@@ -41,27 +41,29 @@ public class AdvertController {
     private final MediaAssetRepository mediaAssets;
     private final PaymentProvider paymentProvider;
     private final com.kamonity.repository.AdvertClickRepository advertClicks;
+    private final com.kamonity.repository.AdPaymentLedgerRepository paymentLedger;
     @org.springframework.beans.factory.annotation.Value("${media.storage-dir:./uploads}") private String storage;
     @org.springframework.beans.factory.annotation.Value("${adverts.max-image-bytes:5242880}") private long maxImageBytes;
     @org.springframework.beans.factory.annotation.Value("${adverts.price-per-day-ugx:1000}") private long pricePerDayUgx;
 
     public AdvertController(AdvertRepository adverts, UserRepository users,
-                            MediaAssetRepository mediaAssets, PaymentProvider paymentProvider, WriteAccess writeAccess, com.kamonity.repository.AdvertClickRepository advertClicks) {
+                            MediaAssetRepository mediaAssets, PaymentProvider paymentProvider, WriteAccess writeAccess, com.kamonity.repository.AdvertClickRepository advertClicks, com.kamonity.repository.AdPaymentLedgerRepository paymentLedger) {
         this.adverts = adverts;
         this.writeAccess = writeAccess;
         this.users = users;
         this.mediaAssets = mediaAssets;
         this.paymentProvider = paymentProvider;
         this.advertClicks = advertClicks;
+        this.paymentLedger = paymentLedger;
     }
 
     @GetMapping("/pricing")
     public Map<String,Long> pricing(){return Map.of("pricePerDayUgx",pricePerDayUgx);}
 
     @GetMapping("/mine")
-    public List<AdvertSummary> mine(@RequestParam Long userId) {
-        if(!users.existsById(userId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found");
-        return adverts.findByOwnerIdAndActiveTrueOrderByCreatedAtDesc(userId).stream().map(this::toSummary).toList();
+    public List<AdvertSummary> mine(@RequestParam Long userId,@RequestHeader(value="Authorization",required=false)String authorization) {
+        User owner=writeAccess.requireUser(userId,false);
+        return adverts.findByOwnerIdAndActiveTrueOrderByCreatedAtDesc(owner.getId()).stream().map(this::toSummary).toList();
     }
 
     @GetMapping("/mine/{id}")
@@ -275,6 +277,12 @@ public class AdvertController {
         return Map.of("verified", verified);
     }
 
+    private PaymentUsage ownerPaymentUsage(Advert advert){
+        var verified=paymentLedger.findAllByAdvertId(advert.getId()).stream().findFirst().orElse(null);
+        if(verified==null)return new PaymentUsage(false,advert.getDurationDays()==null?0:advert.getDurationDays(),0,0,0,0,advert.getPaymentCurrency());
+        java.time.Instant now=java.time.Instant.now();long totalDays=java.time.Duration.between(verified.getCampaignStartAt(),verified.getCampaignEndAt()).toDays();long elapsed=now.isBefore(verified.getCampaignStartAt())?0:now.isAfter(verified.getCampaignEndAt())?totalDays:java.time.Duration.between(verified.getCampaignStartAt(),now).toDays()+1;elapsed=Math.max(0,Math.min(totalDays,elapsed));long remaining=Math.max(0,totalDays-elapsed);java.math.BigDecimal used=verified.getPaidAmount().multiply(java.math.BigDecimal.valueOf(elapsed)).divide(java.math.BigDecimal.valueOf(totalDays),4,java.math.RoundingMode.DOWN);if(elapsed>=totalDays)used=verified.getPaidAmount();java.math.BigDecimal unused=verified.getPaidAmount().subtract(used).max(java.math.BigDecimal.ZERO);return new PaymentUsage(true,totalDays,remaining,verified.getPaidAmount().doubleValue(),used.doubleValue(),unused.doubleValue(),verified.getCurrency());
+    }
+
     private AdvertSummary toSummary(Advert a) {
         return new AdvertSummary(
             a.getId(),
@@ -291,9 +299,11 @@ public class AdvertController {
             a.getCurrency(),
             a.getCreatedAt().toString(),
             a.getApprovedAt() != null ? a.getApprovedAt().toString() : null,
-            a.getTitle(),a.getDescription(),a.getRejectionReason(),a.getRejectedAt()==null?null:a.getRejectedAt().toString(),a.isActive(),a.getLastModifiedBy(),a.getLastModifiedDate()==null?null:a.getLastModifiedDate().toString(),a.getSupersedes()==null?null:a.getSupersedes().getId(),a.getApprovalVersion(),a.getDurationDays(),a.getPricePerDayUgx(),a.getTotalAmountUgx(),a.getTransactionDetails(),a.getPaymentCurrency(),advertClicks.countForAdvert(a.getId()),a.getExpiresAt()==null?null:a.getExpiresAt().toString()
+            a.getTitle(),a.getDescription(),a.getRejectionReason(),a.getRejectedAt()==null?null:a.getRejectedAt().toString(),a.isActive(),a.getLastModifiedBy(),a.getLastModifiedDate()==null?null:a.getLastModifiedDate().toString(),a.getSupersedes()==null?null:a.getSupersedes().getId(),a.getApprovalVersion(),a.getDurationDays(),a.getPricePerDayUgx(),a.getTotalAmountUgx(),a.getTransactionDetails(),a.getPaymentCurrency(),advertClicks.countForAdvert(a.getId()),a.getExpiresAt()==null?null:a.getExpiresAt().toString(),ownerPaymentUsage(a)
         );
     }
+
+    public record PaymentUsage(boolean paymentVerified,long totalPaidDays,long remainingDays,double totalAmountPaid,double amountUsed,double amountNotUsed,String currency){}
 
     public record AdvertSummary(
             Long id,
@@ -310,6 +320,6 @@ public class AdvertController {
             String currency,
             String createdAt,
             String approvedAt,
-            String title,String description,String rejectionReason,String rejectedAt,boolean active,Long lastModifiedBy,String lastModifiedDate,Long supersedesId,int approvalVersion,Integer durationDays,Long pricePerDayUgx,Long totalAmountUgx,String transactionDetails,String paymentCurrency,long clickCount,String expiresAt
+            String title,String description,String rejectionReason,String rejectedAt,boolean active,Long lastModifiedBy,String lastModifiedDate,Long supersedesId,int approvalVersion,Integer durationDays,Long pricePerDayUgx,Long totalAmountUgx,String transactionDetails,String paymentCurrency,long clickCount,String expiresAt,PaymentUsage paymentUsage
     ) {}
 }

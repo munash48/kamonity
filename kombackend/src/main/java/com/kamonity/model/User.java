@@ -15,7 +15,8 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    private int points = 0;
+    @Column(nullable = false, precision = 12, scale = 1)
+    private java.math.BigDecimal points = java.math.BigDecimal.ZERO;
     @Column(name="password_hash", length=100) private String passwordHash;
     @Column(nullable=false,length=20) private String role="USER";
     @Column(nullable=false,length=30) private String status="ACTIVE";
@@ -54,10 +55,10 @@ public class User {
     public boolean isProfileComplete(){return profileComplete;} public void setProfileComplete(boolean v){profileComplete=v;}
     public int getFailedAttempts(){return failedAttempts;} public void setFailedAttempts(int v){failedAttempts=v;}
     public java.time.Instant getLockedUntil(){return lockedUntil;} public void setLockedUntil(java.time.Instant v){lockedUntil=v;}
-    public int getPoints() { return points; }
-    public void setPoints(int points) { this.points = points; }
-    public void addPoints(int points) { this.points += points; }
-    public void awardPoint() { this.points++; }
+    public double getPoints() { return points.doubleValue(); }
+    public void setPoints(double points) { this.points = java.math.BigDecimal.valueOf(points); }
+    public void addPoints(double amount) { this.points = points.add(java.math.BigDecimal.valueOf(amount)); }
+    public void awardPoint() { addPoints(1); }
     @PreUpdate public void updateTimestamp() { this.updatedAt = java.time.Instant.now(); }
     public java.time.Instant getCreatedAt() { return createdAt; }
     public java.time.Instant getUpdatedAt() { return updatedAt; }

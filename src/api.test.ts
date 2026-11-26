@@ -8,6 +8,21 @@ describe('community API client', () => {
     const posts = await communityApi.getPosts();
     expect(posts[0]).toMatchObject({ id: 7, name: 'Ada Lovelace', body: 'Hello #KOMMUNITY', votes: 2, tags: ['#KOMMUNITY'] });
   });
+  it('lists groups with bearer authentication and URL-encoded search', async () => {
+    const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>[{id:4,name:'Kampala Makers',ownerId:2,ownerName:'Ada',memberCount:3,joined:true}]});
+    vi.stubGlobal('fetch',fetchMock);
+    const groups=await communityApi.getGroups('session-token','Kampala & makers');
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/groups?q=Kampala%20%26%20makers',expect.objectContaining({headers:expect.objectContaining({Authorization:'Bearer session-token'})}));
+    expect(groups[0]).toMatchObject({id:4,name:'Kampala Makers',joined:true});
+  });
+  it('creates groups and submits replies through authenticated group endpoints', async () => {
+    const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>({id:9,name:'Makers',ownerId:2,memberCount:1})});
+    vi.stubGlobal('fetch',fetchMock);
+    await communityApi.createGroup({name:'Makers',description:'Build locally'},'session-token');
+    await communityApi.addGroupReply(9,12,'An answer','session-token');
+    expect(fetchMock).toHaveBeenNthCalledWith(1,'/api/v1/groups',expect.objectContaining({method:'POST',headers:expect.objectContaining({Authorization:'Bearer session-token'}),body:JSON.stringify({name:'Makers',description:'Build locally'})}));
+    expect(fetchMock).toHaveBeenNthCalledWith(2,'/api/v1/groups/9/topics/12/replies',expect.objectContaining({method:'POST',headers:expect.objectContaining({Authorization:'Bearer session-token'}),body:JSON.stringify({body:'An answer',parentId:undefined})}));
+  });
   it('loads public user profiles without exposing email', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ userId: 8, name: 'Amina', role: 'USER', points: 9, followerCount: 3, followingCount: 2 }) });
     vi.stubGlobal('fetch', fetchMock);
@@ -22,6 +37,12 @@ describe('community API client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/8/follow', expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer session-token' }) }));
     expect(result).toMatchObject({ userId: 8, followerCount: 5, following: true });
   });
+  it('loads my adverts using the session bearer token', async () => {
+    const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>[]});
+    vi.stubGlobal('fetch',fetchMock);
+    await communityApi.getMyAdverts(3,'session-token');
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/adverts/mine?userId=3',expect.objectContaining({headers:expect.objectContaining({Authorization:'Bearer session-token'})}));
+  });
   it('loads comments for selected post', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [{ id: 2, userId: 4, authorName: 'Amina', content: 'Thanks!', createdAt: '2026-01-01T00:00:00Z' }] });
     vi.stubGlobal('fetch', fetchMock);
@@ -35,6 +56,28 @@ describe('community API client', () => {
     const result = await communityApi.suggestModule(3, 'Health Clinics', 'A shared place for community health services and information.', 'test-token');
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/module-suggestions', expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer test-token' }), body: JSON.stringify({ userId: 3, name: 'Health Clinics', description: 'A shared place for community health services and information.' }) }));
     expect(result).toMatchObject({ status: 'NEW', name: 'Health Clinics' });
+  });
+  it('submits a new module suggestion with the logged-in user token', async () => {
+    const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>({id:44,name:'Community Health',description:'A useful local health directory for nearby residents.',status:'NEW',createdAt:'2026-01-01T00:00:00Z'})});
+    vi.stubGlobal('fetch',fetchMock);
+    const result=await communityApi.suggestModule(3,'Community Health','A useful local health directory for nearby residents.','session-token');
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/module-suggestions',expect.objectContaining({method:'POST',headers:expect.objectContaining({Authorization:'Bearer session-token'}),body:JSON.stringify({userId:3,name:'Community Health',description:'A useful local health directory for nearby residents.'})}));
+    expect(result.status).toBe('NEW');
+  });
+  it('sends rejection reason in admin suggestion review payload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ok:true,json:async()=>({id:6,status:'DECLINED'})});
+    vi.stubGlobal('fetch',fetchMock);
+    await communityApi.updateAdminModuleSuggestion(6,{token:'admin-token',adminUserId:11,status:'DECLINED',adminNote:'Not in current scope'});
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/module-suggestions/6',expect.objectContaining({method:'PATCH',body:JSON.stringify({adminUserId:11,status:'DECLINED',adminNote:'Not in current scope'})}));
+  });
+  it('sends admin suggestion approval and rejection statuses', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 6, status: 'PLANNED' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await communityApi.updateAdminModuleSuggestion(6,{token:'admin-token',adminUserId:11,status:'PLANNED'});
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/module-suggestions/6',expect.objectContaining({method:'PATCH',body:JSON.stringify({adminUserId:11,status:'PLANNED'})}));
+    fetchMock.mockResolvedValue({ok:true,json:async()=>({id:6,status:'DECLINED'})});
+    await communityApi.updateAdminModuleSuggestion(6,{token:'admin-token',adminUserId:11,status:'DECLINED',adminNote:'Outside current scope'});
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/admin/module-suggestions/6',expect.objectContaining({method:'PATCH',body:JSON.stringify({adminUserId:11,status:'DECLINED',adminNote:'Outside current scope'})}));
   });
   it('loads persisted admin earnings, leaderboard, and trending insights', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ verifiedAdEarnings: [{ currency: 'USD', earnedAmount: 50, verifiedPaidAmount: 100 } ], leaderboard: [{ userId: 1, name: 'Ada', points: 50 }], trendingPosts: [{ id: 2, author: 'Ada', content: 'Trending', points: 7, votes: 6, reportCount: 0, createdAt: '2026-01-01T00:00:00Z' }] }) });

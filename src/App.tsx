@@ -18,6 +18,7 @@ import { AuthPage } from './components/AuthPage';
 import { ProfileCompletionPage, type CompleteProfile } from './components/ProfileCompletionPage';
 import { AdminDashboard } from './components/AdminDashboard';
 import { HighlightedText } from './components/HighlightedText';
+import { GroupsPage } from './components/GroupsPage';
 
 const tabs = ['Feed', 'Groups', 'Events', 'Videos', 'Photos', 'Advertisements'];
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces (Rent)', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'Web-pages', 'Markets', 'Assets (Registry)', 'My Online CV', 'Settings'];
@@ -104,6 +105,7 @@ export default function App() {
   const [commentText, setCommentText] = useState('');
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
+  const [toastMessage,setToastMessage]=useState('');
 
   const [composerState, setComposerState] = useState<PostComposerState>({
     text: '',
@@ -153,6 +155,8 @@ export default function App() {
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
     Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+
+  useEffect(()=>{if(!toastMessage)return;const timer=window.setTimeout(()=>setToastMessage(''),2800);return()=>window.clearTimeout(timer);},[toastMessage]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -295,7 +299,9 @@ export default function App() {
       await communityApi.vote(p.id, userId,localStorage.getItem('kommunity-access-token')||undefined);
       await refresh();
     } catch (e) {
-      setError(String(e));
+      const message=e instanceof Error?e.message:String(e);
+      if(message.startsWith('409 ')||message.toLowerCase().includes('already voted')){setToastMessage('You already voted for this post.');return;}
+      setError(message);
     }
   };
 
@@ -579,7 +585,9 @@ const filtered = useMemo(() => posts.filter(p =>
             ))}
           </nav>
 
-          {activeTab === 'Videos' ? (
+          {activeTab === 'Groups' ? (
+            <GroupsPage userId={userId} token={localStorage.getItem('kommunity-access-token')||''} onToast={setToastMessage}/>
+          ) : activeTab === 'Videos' ? (
             <section className="reels-feed">
               {reels.length ? reels.map(r => <Reel key={r.id} media={r} reduced={reduced} />) : (
                 <div className="coming-card">
@@ -789,7 +797,7 @@ const filtered = useMemo(() => posts.filter(p =>
 
       {profilePage === 'preferences' && currentUser && (
         <Modal title="Preferences" close={() => setProfilePage(null)}>
-          <PreferencesPage onClose={() => setProfilePage(null)} />
+          <div className="preferences-modal-body"><PreferencesPage onClose={() => setProfilePage(null)} /></div>
         </Modal>
       )}
 
@@ -810,7 +818,7 @@ const filtered = useMemo(() => posts.filter(p =>
       {adminOpen && <Modal title="Admin Dashboard · Module Suggestions" close={() => setAdminOpen(false)}>
         <div className="admin-module-suggestions">
           <div className="admin-suggestion-filters">
-            <select aria-label="Filter by status" value={adminStatus} onChange={e => { setAdminStatus(e.target.value); void loadAdminSuggestions(e.target.value); }}><option value="">All statuses</option>{['NEW','UNDER_REVIEW','PLANNED','DECLINED','DUPLICATE'].map(status=><option key={status}>{status}</option>)}</select>
+            <select aria-label="Filter by status" value={adminStatus} onChange={e => { setAdminStatus(e.target.value); void loadAdminSuggestions(e.target.value); }}><option value="">All statuses</option>{['NEW','UNDER_REVIEW','PLANNED','DECLINED','DUPLICATE'].map(status=><option key={status} value={status}>{status}</option>)}</select>
             <input aria-label="Search suggestions" placeholder="Search suggestions" value={adminSuggestionQuery} onChange={e=>setAdminSuggestionQuery(e.target.value)} />
             <input aria-label="From date" type="date" value={adminFrom} onChange={e=>setAdminFrom(e.target.value)} />
             <input aria-label="To date" type="date" value={adminTo} onChange={e=>setAdminTo(e.target.value)} />
@@ -825,6 +833,7 @@ const filtered = useMemo(() => posts.filter(p =>
       </Modal>}
       <ChatPanel open={chatOpen} userId={userId} userName={currentUser?.name || 'Community member'} onClose={() => setChatOpen(false)} />
       {!chatOpen && <button className="chat-launcher" aria-label="Open community chat" onClick={() => setChatOpen(true)}><Users size={18} /><span>Community chat</span></button>}
+      {toastMessage&&<div className="toast" role="status" aria-live="polite">{toastMessage}</div>}
     </div>
   );
 }
