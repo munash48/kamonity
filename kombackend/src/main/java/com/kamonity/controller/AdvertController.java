@@ -158,18 +158,12 @@ public class AdvertController {
     public AdvertSummary updateForUser(@PathVariable Long id,@RequestParam Long userId,@RequestParam String title,@RequestParam String description,@RequestParam String linkUrl,@RequestParam int durationDays,@RequestParam String transactionDetails,@RequestParam(required=false) MultipartFile file) {
         writeAccess.requireUser(userId,true);
         Advert old=adverts.findByIdAndOwnerIdAndActiveTrue(id,userId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Advertisement not found"));
-        if(old.getStatus()==Advert.Status.APPROVED){if(file==null||file.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Editing an approved advertisement requires a new image and approval version.");}
-        else if(old.getStatus()!=Advert.Status.PENDING&&old.getStatus()!=Advert.Status.REJECTED)throw new ResponseStatusException(HttpStatus.CONFLICT,"This advertisement cannot be edited.");
-        boolean newVersion=old.getStatus()==Advert.Status.APPROVED;
-        validateAdFields(title,description,linkUrl,file,newVersion);
-        validateDurationAndPayment(durationDays,transactionDetails);
-        Advert target=old;
-        if(old.getStatus()==Advert.Status.APPROVED){target=new Advert(old.getOwner(),old.getMediaKey(),old.getMediaType(),title.trim(),description.trim(),null,linkUrl.trim());target.setSupersedes(old);}
+        if(old.getStatus()!=Advert.Status.PENDING&&old.getStatus()!=Advert.Status.REJECTED&&old.getStatus()!=Advert.Status.APPROVED&&old.getStatus()!=Advert.Status.EXPIRED)throw new ResponseStatusException(HttpStatus.CONFLICT,"This advertisement cannot be edited.");
+        validateAdFields(title,description,linkUrl,file,false);
         String mediaKey=file!=null&&!file.isEmpty()?saveAdvertImage(file):old.getMediaKey();
-        target.setAdContent(title.trim(),description.trim(),mediaKey,linkUrl.trim(),Advert.MediaType.IMAGE,userId);
-        target.setPricing(durationDays,pricePerDayUgx,Jsoup.clean(transactionDetails.trim(),org.jsoup.safety.Safelist.none()));
-        target.setStatus(Advert.Status.PENDING);
-        return toSummary(adverts.save(target));
+        old.setAdContent(title.trim(),description.trim(),mediaKey,linkUrl.trim(),Advert.MediaType.IMAGE,userId);
+        // Keep original duration, approval, campaign dates and verified payment ledger unchanged.
+        return toSummary(adverts.save(old));
     }
 
     @DeleteMapping("/mine/{id}")

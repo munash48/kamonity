@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CalendarDays, Crown, Home, Image as ImageIcon, Moon, Plus, Search, Sun, Users, Video, LogOut, User, Settings, HelpCircle, Edit } from 'lucide-react';
+import { Bell, CalendarDays, Crown, Home, Image as ImageIcon, Moon, Plus, Search, Sun, Users, LogOut, User, Settings, HelpCircle, Edit } from 'lucide-react';
 import { communityApi, type Advert, type DemoUser, type LeaderboardEntry, type NotificationItem, type PostComment, type UploadedMedia } from './api';
 import { useCommunity, type Post } from './store';
 import { formatRelativeTime } from './time';
@@ -19,13 +19,17 @@ import { ProfileCompletionPage, type CompleteProfile } from './components/Profil
 import { AdminDashboard } from './components/AdminDashboard';
 import { HighlightedText } from './components/HighlightedText';
 import { GroupsPage } from './components/GroupsPage';
+import { EventsPage } from './components/EventsPage';
+import { MediaGallery } from './components/MediaGallery';
+import { UserAvatar } from './components/UserAvatar';
+import { applyPointUpdates, connectPointsRealtime } from './pointsRealtime';
+import { useConfirm } from './components/ConfirmDialog';
+import { useVerifiedUsers, VerifiedName } from './components/VerifiedName';
 
-const tabs = ['Feed', 'Groups', 'Events', 'Videos', 'Photos', 'Advertisements'];
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces (Rent)', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'Web-pages', 'Markets', 'Assets (Registry)', 'My Online CV', 'Settings'];
-const initials = (s: string) => s.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
-
-function Face({ name }: { name: string }) {
-  return <span className="avatar avatar-lavender">{initials(name)}</span>;
+const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces (Rent)', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'My Club (CMIS)', 'Markets', 'Assets (Registry)', 'My Online CV', 'Settings'];
+function Face({ name,avatarUrl }: { name: string;avatarUrl?:string|null }) {
+  return <UserAvatar name={name} url={avatarUrl}/>;
 }
 
 function Modal({ title, close, children }: { title?: string; close: () => void; children: React.ReactNode }) {
@@ -51,45 +55,21 @@ function PostMedia({ post }: { post: Post }) {
   return <>
     {post.media?.type === 'PHOTO' && <img className="post-media" src={post.media.url} alt="Post attachment" loading="lazy" />}
     {post.media?.type === 'REEL' && <video className="post-media" src={post.media.url} poster={post.media.posterUrl || undefined} controls playsInline preload="metadata" />}
+    {post.media?.type === 'AUDIO' && <audio className="post-audio" src={post.media.url} controls preload="metadata" aria-label="Post audio attachment" />}
     {link && imageLink && <img className="post-media" src={link} alt="Linked post media" loading="lazy" />}
     {link && videoLink && <video className="post-media" src={link} controls playsInline preload="metadata" />}
     {link && !imageLink && !videoLink && <iframe className="post-media post-media-embed" src={link} title="Embedded post media" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />}
   </>;
 }
 
-function Reel({ media, reduced }: { media: UploadedMedia; reduced: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    if (reduced || !ref.current) return;
-    const observer = new IntersectionObserver(
-      es => es.forEach(e => {
-        const v = e.target as HTMLVideoElement;
-        if (e.isIntersecting && e.intersectionRatio >= .5) {
-          v.muted = true;
-          void v.play().catch(() => { });
-        } else v.pause();
-      }),
-      { threshold: [0, .5, 1] }
-    );
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [media.id, reduced]);
-  return (
-    <article className="reel-card">
-      <video ref={ref} src={media.url} poster={media.posterUrl || undefined} muted playsInline loop controls />
-      <p>Reel · {media.durationSeconds || '—'} sec</p>
-    </article>
-  );
-}
-
 export default function App() {
+  const confirm = useConfirm();
   const { dark, toggleTheme, activeTab, setTab, activeModule, setModule, posts, setPosts, setApiConnected, currentUser, setCurrentUser, chatOpen, setChatOpen } = useCommunity();
   const [userId, setUserId] = useState(0);
   const [authChecked, setAuthChecked] = useState(false);
   const [profileGateOpen, setProfileGateOpen] = useState(false);
   const [profileError, setProfileError] = useState('');
   const profileDraft: CompleteProfile = {dateOfBirth:'',gender:'',country:'',districtOrCity:'',occupation:'',bio:'',interestTags:''};
-  const [reels, setReels] = useState<UploadedMedia[]>([]);
   const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
   const [adverts, setAdverts] = useState<Advert[]>([]);
   const [advertiserOpen, setAdvertiserOpen] = useState(false);
@@ -128,7 +108,9 @@ export default function App() {
   const [reportReason, setReportReason] = useState('');
 
   const [profilePage, setProfilePage] = useState<'profile' | 'edit' | 'preferences' | 'notifications' | 'help' | null>(null);
-  const [viewedUser,setViewedUser]=useState<{id:number;name:string;email?:string}|null>(null);
+  const [viewedUser,setViewedUser]=useState<{id:number;name:string;email?:string;avatarUrl?:string|null}|null>(null);
+  const [dmPeer,setDmPeer]=useState<{id:number;name:string;avatarUrl?:string|null}|null>(null);
+  const [dmUnread,setDmUnread]=useState(0);
   const [communityUsers,setCommunityUsers]=useState<DemoUser[]>([]);
 
   const [query, setQuery] = useState('');
@@ -153,9 +135,6 @@ export default function App() {
   const [visiblePostCount, setVisiblePostCount] = useState(10);
   const showMoreRef = useRef<HTMLDivElement>(null);
 
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
-
   useEffect(()=>{if(!toastMessage)return;const timer=window.setTimeout(()=>setToastMessage(''),2800);return()=>window.clearTimeout(timer);},[toastMessage]);
 
   useEffect(() => {
@@ -169,7 +148,7 @@ export default function App() {
   const installSession = (session: import('./api').AuthUser) => {
     localStorage.setItem('kommunity-access-token', session.accessToken);
     setUserId(session.id);
-    setCurrentUser({id:session.id,name:session.name,email:session.email,avatarUrl:null,role:session.role,profileComplete:session.profileComplete,mustChangePassword:session.mustChangePassword});
+    setCurrentUser({id:session.id,name:session.name,email:session.email,avatarUrl:session.avatarUrl||null,role:session.role,profileComplete:session.profileComplete,mustChangePassword:session.mustChangePassword});
     setAdminRole(session.role==='ADMIN');
     if(session.mustChangePassword){setError('This account requires a password change before continuing.');return;}
     setProfileGateOpen(!session.profileComplete);
@@ -190,7 +169,8 @@ export default function App() {
     const refreshHome=async()=>{try{const [p,l,a,u]=await Promise.all([communityApi.getPosts(),communityApi.getLeaderboard(),communityApi.getActiveAdverts(viewerKey||undefined),communityApi.getUsers()]);if(!alive)return;setPosts(p);setLeaders(l);setAdverts(a);setCommunityUsers(u);setApiConnected(true);}catch{if(alive)setApiConnected(false);}};
     void refreshHome();
     const timer=window.setInterval(()=>void refreshHome(),180000);
-    return()=>{alive=false;window.clearInterval(timer);};
+    const disconnectPoints=connectPointsRealtime(update=>setLeaders(current=>applyPointUpdates(current,update)));
+    return()=>{alive=false;window.clearInterval(timer);disconnectPoints();};
   },[setPosts,setApiConnected]);
 
   const recordAdvertClick=(advertId:number)=>{const key=localStorage.getItem('kommunity-ad-viewer-key')||crypto.randomUUID();localStorage.setItem('kommunity-ad-viewer-key',key);void communityApi.recordAdvertClick(advertId,key).catch(()=>{});};
@@ -200,12 +180,6 @@ export default function App() {
     window.addEventListener('kommunity:open-suggestion-admin',openAdminSuggestions);
     return()=>window.removeEventListener('kommunity:open-suggestion-admin',openAdminSuggestions);
   },[]);
-
-  useEffect(() => {
-    if (activeTab === 'Videos') {
-      communityApi.getMediaFeed().then(setReels).catch(() => setReels([]));
-    }
-  }, [activeTab]);
 
   useEffect(() => {
     if (!noticeOpen) return;
@@ -240,12 +214,14 @@ export default function App() {
     try {
       let asset: UploadedMedia | undefined;
       const { text, file } = composerState;
+      let uploadedAudio = false;
 
       if (file) {
-        const kind = file.type.startsWith('video/') ? 'reel' : 'photo';
+        const kind = file.type.startsWith('video/') ? 'reel' : file.type.startsWith('audio/') ? 'audio' : 'photo';
+        uploadedAudio = kind === 'audio';
         asset = await communityApi.uploadMedia(userId, kind, file, composerState.trimStart, composerState.trimEnd,localStorage.getItem('kommunity-access-token')||undefined);
         const processingStarted = Date.now();
-        while (asset.status === 'PROCESSING' && Date.now() - processingStarted < 120000) {
+        while (!uploadedAudio && asset.status === 'PROCESSING' && Date.now() - processingStarted < 120000) {
           await new Promise(resolve => window.setTimeout(resolve, 1500));
           asset = await communityApi.getMedia(asset.id);
         }
@@ -256,11 +232,12 @@ export default function App() {
 
       const textBody = text.trim();
       const mediaUrl = composerState.url.trim();
-      const body = [textBody, mediaUrl].filter(Boolean).join('\n') || (asset ? 'Media attachment' : '');
+      const body = [textBody, mediaUrl].filter(Boolean).join('\n') || (asset ? uploadedAudio ? `Audio: ${file?.name || 'audio attachment'}` : 'Media attachment' : '');
       if (!body) return;
 
       const p = await communityApi.createPost(body, userId, asset?.id,localStorage.getItem('kommunity-access-token')||undefined);
       setPosts([p, ...posts]);
+      await refresh();
       setComposerState({ text: '', mode: 'text', url: '', file: null, trimStart: 0, trimEnd: 60 });
       setMedia(null);
     } catch (e) {
@@ -400,7 +377,7 @@ export default function App() {
     const token = localStorage.getItem('kommunity-access-token');
     if (!token) { setAdminSuggestionError('Admin authentication token is missing.'); return; }
     if (!selectedAdminIds.length) { setAdminSuggestionError('Select at least one suggestion.'); return; }
-    if (status === 'DECLINED' && !window.confirm('Decline the selected suggestions? Add a reason to each record in its detail view first.')) return;
+    if (status === 'DECLINED' && !await confirm({title:'Decline selected suggestions?',message:'Add a reason to each suggestion in its detail view before declining. Continue with the selected records?',confirmLabel:'Decline selected',danger:true})) return;
     try {
       await communityApi.batchUpdateAdminModuleSuggestions(selectedAdminIds, { token, adminUserId: userId, status, adminNote: status === 'DECLINED' ? 'Declined in batch; reason pending admin follow-up.' : undefined });
       setSelectedAdminIds([]); await loadAdminSuggestions();
@@ -436,10 +413,11 @@ export default function App() {
     } catch (err) { setAdminSuggestionError(err instanceof Error ? err.message : 'Could not update suggestion.'); }
   };
 
-  const saveProfile = (profile: { name: string; email: string; avatarUrl: string | null }) => {
-    const updated = { id: userId, ...profile, avatarColor: currentUser?.avatarColor };
-    localStorage.setItem(`kommunity-profile-${userId}`, JSON.stringify(updated));
-    setCurrentUser(updated);
+  const saveProfile = async(profile: { name: string; email: string; avatarUrl: string | null }) => {
+    const token=localStorage.getItem('kommunity-access-token')||'';
+    const session=await communityApi.getMe(token);
+    setCurrentUser({id:session.id,name:session.name,email:session.email,avatarUrl:session.avatarUrl||profile.avatarUrl,role:session.role,profileComplete:session.profileComplete,mustChangePassword:session.mustChangePassword,avatarColor:currentUser?.avatarColor});
+    await Promise.all([communityApi.getUsers().then(setCommunityUsers),communityApi.getLeaderboard().then(setLeaders)]);
   };
 
   const logout = async () => {
@@ -455,8 +433,9 @@ export default function App() {
     try{const session=await communityApi.completeProfile(token,{...profile,interestTags:profile.interestTags.split(',').map(x=>x.trim()).filter(Boolean)});installSession(session);setProfileGateOpen(false);setProfileError('');}
     catch(err){setProfileError(err instanceof Error?err.message:'Complete all profile fields before posting.');}
   };
+  useEffect(()=>{if(!currentUser)return;const token=localStorage.getItem('kommunity-access-token')||'';const updateUnread=()=>void communityApi.getDirectMessageUnreadCount(token).then(result=>setDmUnread(result.unreadCount)).catch(()=>{});updateUnread();const timer=window.setInterval(updateUnread,20000);return()=>window.clearInterval(timer);},[currentUser?.id]);
   const requireLogin = (action:()=>void)=>{if(!currentUser){openAuth('login');return;}if(!currentUser.profileComplete){setProfileGateOpen(true);return;}action();};
-  const openUserProfile=(target:{id:number;name:string;email?:string})=>{const known=communityUsers.find(person=>person.id===target.id);setViewedUser({id:target.id,name:target.name,email:target.email||known?.email});};
+  const openUserProfile=(target:{id:number;name:string;email?:string;avatarUrl?:string|null})=>{const known=communityUsers.find(person=>person.id===target.id);setViewedUser({id:target.id,name:target.name,email:target.email||known?.email,avatarUrl:target.avatarUrl||known?.avatarUrl||null});};
   const handleProfileMenuItem = (page: 'profile' | 'edit' | 'preferences' | 'notifications' | 'help') => {
     setProfilePage(page);
   };
@@ -464,10 +443,10 @@ export default function App() {
 const filtered = useMemo(() => posts.filter(p =>
     `${p.name} ${p.body} ${p.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())
   ), [posts, query]);
-  const photoPosts = filtered.filter(p => p.media?.type === 'PHOTO' || Boolean(p.mediaLink && /\.(avif|gif|jpe?g|png|webp|bmp)(?:$|[?#])/i.test(p.mediaLink)));
-  const tabPosts = activeTab === 'Photos' ? photoPosts : filtered;
+  const tabPosts = filtered;
   const visiblePosts = tabPosts.slice(0, visiblePostCount);
   const trendingPosts = useMemo(() => [...posts].sort((a, b) => (b.points ?? b.votes) - (a.points ?? a.votes)).slice(0, 5), [posts]);
+  const verifiedUsers = useVerifiedUsers([...posts.map(post => post.userId), ...leaders.map(leader => leader.userId), ...comments.map(comment => comment.userId)]);
 
   useEffect(() => { setVisiblePostCount(10); }, [query, activeTab]);
   useEffect(() => {
@@ -512,7 +491,7 @@ const filtered = useMemo(() => posts.filter(p =>
           <div ref={noticeRef}>
             <button className="icon-button notification-anchor" onClick={() => void notices()} aria-label={`Notifications ${unread} unread`}>
               <Bell />
-              {unread > 0 && <i>{Math.min(unread, 99)}</i>}
+              {unread + dmUnread > 0 && <i>{Math.min(unread + dmUnread, 99)}</i>}
             </button>
             {noticeOpen && (
               <div className="notification-popover">
@@ -520,7 +499,7 @@ const filtered = useMemo(() => posts.filter(p =>
                 {noticeItems.map(n => (
                   <button key={n.id} className="notification-menu-item" onClick={() => {
                     setNoticeOpen(false);
-                    if (n.deepLink) location.assign(n.deepLink);
+                    if(n.activityType==='DIRECT_MESSAGE'&&n.deepLink){const peerId=Number(n.deepLink.split('/').filter(Boolean).pop());if(Number.isFinite(peerId)){const friend=communityUsers.find(person=>person.id===peerId);setDmPeer({id:peerId,name:friend?.name||'Friend',avatarUrl:friend?.avatarUrl||null});setChatOpen(true);void communityApi.markDirectMessagesRead(peerId,localStorage.getItem('kommunity-access-token')||'').then(()=>communityApi.getDirectMessageUnreadCount(localStorage.getItem('kommunity-access-token')||'')).then(result=>setDmUnread(result.unreadCount)).catch(()=>{});}return;}if (n.deepLink) location.assign(n.deepLink);
                   }}>
                     <HighlightedText text={n.message}/>
                     <small>{formatRelativeTime(n.createdAt)}</small>
@@ -587,16 +566,10 @@ const filtered = useMemo(() => posts.filter(p =>
 
           {activeTab === 'Groups' ? (
             <GroupsPage userId={userId} token={localStorage.getItem('kommunity-access-token')||''} onToast={setToastMessage}/>
-          ) : activeTab === 'Videos' ? (
-            <section className="reels-feed">
-              {reels.length ? reels.map(r => <Reel key={r.id} media={r} reduced={reduced} />) : (
-                <div className="coming-card">
-                  <Video />
-                  <h2>No ready Reels</h2>
-                  <p>Media appears after processing.</p>
-                </div>
-              )}
-            </section>
+          ) : activeTab === 'Events' ? (
+            <EventsPage userId={userId} token={localStorage.getItem('kommunity-access-token')||''} onToast={setToastMessage} onReport={async(eventId,commentId)=>{const reason=window.prompt('Report reason: SPAM, ABUSE, MISINFORMATION, HARASSMENT or OTHER','OTHER');if(!reason)return;try{await communityApi.reportEvent(eventId,{reasonCode:reason,commentId},localStorage.getItem('kommunity-access-token')||'');setToastMessage('Event report submitted.');}catch(e){setError(e instanceof Error?e.message:String(e));}}}/>
+          ) : ['Reels','Gallery','Podcast','Galleries'].includes(activeTab) ? (
+            <MediaGallery kind={activeTab==='Reels'?'REEL':activeTab==='Podcast'?'AUDIO':'PICTURE'} userId={userId} token={localStorage.getItem('kommunity-access-token')||''} profileComplete={Boolean(currentUser?.profileComplete)} onAuth={()=>openAuth('register')} onProfile={(id,name)=>openUserProfile({id,name})} onToast={setToastMessage}/>
           ) : (
             <>
               {!query && (
@@ -617,9 +590,9 @@ const filtered = useMemo(() => posts.filter(p =>
                 {visiblePosts.map(p => (
                   <article className="post-card" key={p.id}>
                     <header className="post-header">
-                      <button type="button" className="post-author-profile-button" aria-label={`Open ${p.name} profile`} onClick={()=>{const match=communityUsers.find(person=>person.name===p.name);const targetId=p.userId??match?.id;if(targetId)openUserProfile({id:targetId,name:p.name,email:match?.email});}}><Face name={p.name}/></button>
+                      <button type="button" className="post-author-profile-button" aria-label={`Open ${p.name} profile`} onClick={()=>{const match=communityUsers.find(person=>person.name===p.name);const targetId=p.userId??match?.id;if(targetId)openUserProfile({id:targetId,name:p.name,email:match?.email});}}><Face name={p.name} avatarUrl={p.avatarUrl}/></button>
                       <div className="post-author">
-                        <b><button type="button" className="profile-name-link" onClick={()=>{const match=communityUsers.find(person=>person.name===p.name);const targetId=p.userId??match?.id;if(targetId)openUserProfile({id:targetId,name:p.name,email:match?.email});}}>{p.name}</button></b>
+                        <b><button type="button" className="profile-name-link" onClick={()=>{const match=communityUsers.find(person=>person.name===p.name);const targetId=p.userId??match?.id;if(targetId)openUserProfile({id:targetId,name:p.name,email:match?.email});}}><VerifiedName name={p.name} verified={verifiedUsers[p.userId||0]}/></button></b>
                         <span className="post-time">{p.time}</span>
                       </div>
                     </header>
@@ -681,7 +654,7 @@ const filtered = useMemo(() => posts.filter(p =>
             {leaders.slice(0, 5).map((u, i) => (
               <div className="leader-row" key={u.userId}>
                 <span>{i + 1}</span>
-                <button type="button" className="profile-name-link" onClick={()=>openUserProfile({id:u.userId,name:u.name})}>{u.name}</button>
+                <button type="button" className="leader-profile-link" onClick={()=>openUserProfile({id:u.userId,name:u.name})}><Face name={u.name} avatarUrl={u.avatarUrl}/><VerifiedName name={u.name} verified={verifiedUsers[u.userId]}/></button>
                 <span>{u.points} pts</span>
               </div>
             ))}
@@ -692,7 +665,7 @@ const filtered = useMemo(() => posts.filter(p =>
             {trendingPosts.map((post, i) => (
               <button className="trending-post-row" key={post.id} onClick={() => void openDetails(post)}>
                 <span>{i + 1}</span>
-                <span><b>{post.name}</b><small><HighlightedText text={post.body || 'Media post'}/></small></span>
+                <span><Face name={post.name} avatarUrl={post.avatarUrl}/><b><VerifiedName name={post.name} verified={verifiedUsers[post.userId||0]}/></b><small><HighlightedText text={post.body || 'Media post'}/></small></span>
                 <strong>{post.points ?? post.votes} pts</strong>
               </button>
             ))}
@@ -703,9 +676,9 @@ const filtered = useMemo(() => posts.filter(p =>
       {details && (
         <Modal close={() => setDetails(null)}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-            <span className="avatar avatar-lavender">{details.avatar}</span>
+            <Face name={details.name} avatarUrl={details.avatarUrl}/>
             <div>
-              <b>{details.name}</b>
+              <b><VerifiedName name={details.name} verified={verifiedUsers[details.userId||0]}/></b>
               <span className="post-time">{details.time}</span>
             </div>
           </div>
@@ -734,10 +707,10 @@ const filtered = useMemo(() => posts.filter(p =>
           <div className="post-modal-comments">
             {[...comments].reverse().map(c => (
               <div key={c.id} className="post-modal-comment-row">
-                <span className="avatar avatar-peach">{c.authorName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
+                <Face name={c.authorName} avatarUrl={c.authorAvatarUrl}/>
                 <div className="comment-author">
                   <div className="comment-byline">
-                    <b>{c.authorName}</b>
+                    <b><VerifiedName name={c.authorName} verified={verifiedUsers[c.userId]}/></b>
                     <span className="post-time">{formatRelativeTime(c.createdAt)}</span>
                   </div>
                   <p><HighlightedText text={c.content}/></p>
@@ -777,16 +750,17 @@ const filtered = useMemo(() => posts.filter(p =>
         </Modal>
       )}
 
-      {viewedUser&&<Modal title="Community profile" close={()=>setViewedUser(null)}><ProfilePage user={{...viewedUser,viewerId:currentUser?.id??0,token:localStorage.getItem('kommunity-access-token')||''}}/></Modal>}
+      {viewedUser&&<Modal title="Community profile" close={()=>setViewedUser(null)}><ProfilePage user={{...viewedUser,viewerId:currentUser?.id??0,token:localStorage.getItem('kommunity-access-token')||'',onMessage:peer=>{setDmPeer(peer);setViewedUser(null);setChatOpen(true);},onOpenProfile:member=>openUserProfile(member)}}/></Modal>}
       {profilePage === 'profile' && currentUser && (
         <Modal title="Profile" close={() => setProfilePage(null)}>
-          <ProfilePage user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl||undefined,avatarColor:currentUser.avatarColor,role:'Community Member',viewerId:currentUser.id,token:localStorage.getItem('kommunity-access-token')||''}} />
+          <ProfilePage user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl||undefined,avatarColor:currentUser.avatarColor,role:'Community Member',viewerId:currentUser.id,token:localStorage.getItem('kommunity-access-token')||'',onOpenProfile:member=>openUserProfile(member),onMessage:peer=>{setDmPeer(peer);setProfilePage(null);setChatOpen(true);}}}/>
         </Modal>
       )}
 
       {profilePage === 'edit' && currentUser && (
         <Modal title="Edit Profile" close={() => setProfilePage(null)}>
-          <EditProfilePage user={{
+          <EditProfilePage token={localStorage.getItem('kommunity-access-token')||''} user={{
+            id:currentUser.id,
             name: currentUser.name,
             email: currentUser.email,
             avatarUrl: currentUser.avatarUrl || undefined,
@@ -797,7 +771,7 @@ const filtered = useMemo(() => posts.filter(p =>
 
       {profilePage === 'preferences' && currentUser && (
         <Modal title="Preferences" close={() => setProfilePage(null)}>
-          <div className="preferences-modal-body"><PreferencesPage onClose={() => setProfilePage(null)} /></div>
+          <div className="preferences-modal-body"><PreferencesPage userId={userId} token={localStorage.getItem('kommunity-access-token')||''} onClose={() => setProfilePage(null)} /></div>
         </Modal>
       )}
 
@@ -831,8 +805,8 @@ const filtered = useMemo(() => posts.filter(p =>
           {selectedSuggestion&&<section className="admin-suggestion-detail"><h3>{selectedSuggestion.name}</h3><p>{selectedSuggestion.description}</p><p>Suggested by {adminDetail?.suggester || 'Loading…'} · {selectedSuggestion.supporterCount} supporters · {new Date(selectedSuggestion.createdAt).toLocaleString()}</p><label>Admin note<textarea value={adminNote} maxLength={500} onChange={e=>setAdminNote(e.target.value)}/></label><label>Primary suggestion<select value={primarySuggestionId} onChange={e=>setPrimarySuggestionId(e.target.value)}><option value="">Choose primary suggestion</option>{adminSuggestions.filter(x=>x.nameNormalized===selectedSuggestion.nameNormalized&&x.id!==selectedSuggestion.id).map(x=><option key={x.id} value={x.id}>{x.name} · #{x.id}</option>)}</select></label><div className="admin-suggestion-actions"><button onClick={()=>void updateSuggestionStatus('UNDER_REVIEW')}>Mark under review</button><button onClick={()=>void updateSuggestionStatus('PLANNED')}>Mark planned</button><button onClick={()=>void updateSuggestionStatus('DECLINED')}>Decline</button><button onClick={()=>void updateSuggestionStatus('DUPLICATE')}>Mark duplicate</button></div><h4>Linked suggestions</h4>{adminSuggestions.filter(x=>x.nameNormalized===selectedSuggestion.nameNormalized).map(x=><p key={x.id}>{x.name} · #{x.id} · {x.status} · {new Date(x.createdAt).toLocaleDateString()}</p>)}<h4>Status history</h4>{adminDetail?.audit.map((row,i)=><p key={i}>{row.oldStatus} → {row.newStatus} · {row.admin} · {new Date(row.createdAt).toLocaleString()} {row.note}</p>)}</section>}
         </div>
       </Modal>}
-      <ChatPanel open={chatOpen} userId={userId} userName={currentUser?.name || 'Community member'} onClose={() => setChatOpen(false)} />
-      {!chatOpen && <button className="chat-launcher" aria-label="Open community chat" onClick={() => setChatOpen(true)}><Users size={18} /><span>Community chat</span></button>}
+      <ChatPanel open={chatOpen} userId={userId} userName={currentUser?.name || 'Community member'} token={localStorage.getItem('kommunity-access-token')||''} initialPeer={dmPeer?{...dmPeer,avatarUrl:dmPeer.avatarUrl??null}:null} onUnreadChange={setDmUnread} onClose={() => {setChatOpen(false);setDmPeer(null);}} />
+      {!chatOpen && <button className="chat-launcher" aria-label={`Open messages ${dmUnread} unread`} onClick={() => setChatOpen(true)}><Users size={18} /><span>Messages</span>{dmUnread>0&&<i>{Math.min(dmUnread,99)}</i>}</button>}
       {toastMessage&&<div className="toast" role="status" aria-live="polite">{toastMessage}</div>}
     </div>
   );

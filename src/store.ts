@@ -14,6 +14,8 @@ export type UserProfile = {
 export type Post = {
   id: number;
   userId?:number;
+  verified?:boolean;
+  avatarUrl?:string|null;
   name: string;
   role: string;
   time: string;

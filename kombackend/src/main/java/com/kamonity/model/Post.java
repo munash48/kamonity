@@ -30,6 +30,7 @@ public class Post {
     public String getStatus(){return status;} public int getReportCount(){return reportCount;} public boolean isPointsFrozen(){return pointsFrozen;} public boolean isVisible(){return "ACTIVE".equals(status)||"REINSTATED".equals(status);}
     public User getAuthor(){return author;} public void setAuthor(User author){this.author=author;this.authorName=author.getName();}
     @com.fasterxml.jackson.annotation.JsonProperty("authorUserId") public Long getAuthorUserId(){return author==null?null:author.getId();}
+    @com.fasterxml.jackson.annotation.JsonProperty("authorAvatarUrl") public String getAuthorAvatarUrl(){return author==null?null:author.getAvatarUrl();}
     public void setMediaAsset(MediaAsset asset){this.mediaAsset=asset;} public MediaAsset getMediaAsset(){return mediaAsset;}
     public void addVote(){voteCount++;points++;} public void incrementComments(){comments++;} public void incrementShares(){shares++;} public void recordReport(){reportCount++;} public void setStatus(String value){status=value;} public void freezePoints(){pointsFrozen=true;} public void unfreezePoints(){pointsFrozen=false;}
     @PreUpdate public void updateTimestamp(){updatedAt=LocalDateTime.now();}

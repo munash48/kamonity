@@ -30,6 +30,7 @@ public class MediaController {
     private final MediaAssetRepository media;
     private final MediaDailyViewRepository views;
     private final ReelTranscodeWorker transcoder;
+    private final com.kamonity.service.AudioTranscodeWorker audioTranscoder;
 
     @Value("${media.storage-dir:./uploads}")
     private String storage;
@@ -37,12 +38,13 @@ public class MediaController {
     @Value("${media.ffmpeg:ffmpeg}")
     private String ffmpeg;
 
-    public MediaController(UserRepository users, MediaAssetRepository media, MediaDailyViewRepository views, ReelTranscodeWorker transcoder, WriteAccess writeAccess) {
+    public MediaController(UserRepository users, MediaAssetRepository media, MediaDailyViewRepository views, ReelTranscodeWorker transcoder, com.kamonity.service.AudioTranscodeWorker audioTranscoder, WriteAccess writeAccess) {
         this.users = users;
         this.writeAccess = writeAccess;
         this.media = media;
         this.views = views;
         this.transcoder = transcoder;
+        this.audioTranscoder = audioTranscoder;
     }
 
     @PostMapping("/upload")
@@ -57,23 +59,31 @@ public class MediaController {
 
         boolean photo = "photo".equalsIgnoreCase(kind);
         boolean reel = "reel".equalsIgnoreCase(kind);
+        boolean audio = "audio".equalsIgnoreCase(kind);
 
-        if (!photo && !reel) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose photo or reel");
+        if (!photo && !reel && !audio) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose photo, reel, or audio");
         }
 
         String mime = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
-        long maxSizeBytes = photo ? 10L * 1024 * 1024 : 100L * 1024 * 1024;
+        long maxSizeBytes = photo ? 10L * 1024 * 1024 : audio ? 50L * 1024 * 1024 : 100L * 1024 * 1024;
 
         if (file.getSize() > maxSizeBytes) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    photo ? "Photos must be at most 10 MB" : "Reels must be at most 100 MB");
+                    photo ? "Photos must be at most 10 MB" : audio ? "Audio files must be at most 50 MB" : "Reels must be at most 100 MB");
         }
 
         if (photo) {
             List<String> validImageTypes = List.of("image/jpeg", "image/png", "image/webp");
             if (!validImageTypes.contains(mime)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Photos must be JPEG, PNG, or WebP");
+            }
+        }
+
+        if (audio) {
+            List<String> validAudioTypes = List.of("audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/wav", "audio/x-wav", "audio/ogg");
+            if (!validAudioTypes.contains(mime)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Audio must be MP3, M4A, WAV, or OGG.");
             }
         }
 
@@ -92,11 +102,27 @@ public class MediaController {
             Path storagePath = Path.of(storage).toAbsolutePath().normalize();
             Files.createDirectories(storagePath);
 
+            if (!signatureMatches(bytes,mime,photo,reel,audio)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"UNSUPPORTED_TYPE: File signature does not match the selected media type.");
             String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            MediaAsset duplicate = media.findFirstByOwner_IdAndMediaTypeAndContentHashAndStatusInAndCreatedAtAfterOrderByCreatedAtDesc(
+                    owner.getId(), photo ? "PHOTO" : audio ? "AUDIO" : "REEL", hash,
+                    List.of("PROCESSING", "READY"), java.time.Instant.now().minus(java.time.Duration.ofHours(24)));
+            if (duplicate != null) return dto(duplicate);
+            long todayCount = media.countByOwner_IdAndMediaTypeAndCreatedAtAfter(owner.getId(), photo ? "PHOTO" : audio ? "AUDIO" : "REEL", java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+            if (todayCount >= 10) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED: Daily upload limit reached.");
             String extension = "";
             if (mime.equals("video/quicktime")) extension = ".mov";
-            else if (mime.equals("video/webm")) extension = ".webm";
+            else if (mime.equals("video/webm") || mime.equals("audio/webm")) extension = ".webm";
             else if (photo) extension = ".img";
+            else if (audio) extension = switch (mime) {
+                case "audio/mp3" -> ".mp3";
+                case "audio/mp4", "audio/x-m4a" -> ".m4a";
+                case "audio/wav", "audio/x-wav" -> ".wav";
+                case "audio/ogg" -> ".ogg";
+                case "audio/aac" -> ".aac";
+                case "audio/flac" -> ".flac";
+                default -> ".mp3";
+            };
             else extension = ".mp4";
 
             String sourceKey = hash + "-" + java.util.UUID.randomUUID() + "-source" + extension;
@@ -104,11 +130,16 @@ public class MediaController {
             Path source = storagePath.resolve(sourceKey);
             Files.write(source, bytes, StandardOpenOption.CREATE_NEW);
 
-            String originalFilename = file.getOriginalFilename() == null ? "upload" : file.getOriginalFilename();
-            MediaAsset asset = media.save(new MediaAsset(owner, photo ? "PHOTO" : "REEL", sourceKey, originalFilename, mime, "PROCESSING"));
+            String originalFilename = file.getOriginalFilename() == null ? "upload" : Path.of(file.getOriginalFilename()).getFileName().toString();
+            if (originalFilename.length()>250) originalFilename=originalFilename.substring(originalFilename.length()-250);
+            MediaAsset asset = new MediaAsset(owner, photo ? "PHOTO" : audio ? "AUDIO" : "REEL", sourceKey, originalFilename, mime, "PROCESSING");
+            asset.setUploadMetadata(bytes.length, hash);
+            media.save(asset);
 
             if (photo) {
                 processPhoto(asset, source);
+            } else if (audio) {
+                audioTranscoder.transcode(asset.getId(), sourceKey);
             } else {
                 transcoder.transcode(asset.getId(), sourceKey, trimStartSeconds, trimEndSeconds);
             }
@@ -121,6 +152,15 @@ public class MediaController {
         }
     }
 
+    private boolean signatureMatches(byte[] bytes,String mime,boolean photo,boolean reel,boolean audio){
+        if(bytes.length<12)return false;
+        String first4=new String(bytes,0,4),at4=new String(bytes,4,4);
+        if(photo){if(mime.equals("image/jpeg"))return (bytes[0]&255)==0xff&&(bytes[1]&255)==0xd8&&(bytes[2]&255)==0xff;if(mime.equals("image/png"))return (bytes[0]&255)==0x89&&bytes[1]=='P'&&bytes[2]=='N'&&bytes[3]=='G';return mime.equals("image/webp")&&first4.equals("RIFF")&&new String(bytes,8,4).equals("WEBP");}
+        if(reel){if(mime.equals("video/webm"))return (bytes[0]&255)==0x1a&&(bytes[1]&255)==0x45&&(bytes[2]&255)==0xdf&&(bytes[3]&255)==0xa3;return (mime.equals("video/mp4")||mime.equals("video/quicktime"))&&at4.equals("ftyp");}
+        if(audio){if(mime.equals("audio/wav")||mime.equals("audio/x-wav"))return first4.equals("RIFF")&&new String(bytes,8,4).equals("WAVE");if(mime.equals("audio/ogg"))return first4.equals("OggS");if(mime.equals("audio/mp4")||mime.equals("audio/x-m4a"))return at4.equals("ftyp");if(mime.equals("audio/mpeg")||mime.equals("audio/mp3"))return first4.equals("ID3")||((bytes[0]&255)==0xff&&(bytes[1]&0xe0)==0xe0);}
+        return false;
+    }
+
     private void processPhoto(MediaAsset asset, Path source) throws Exception {
         BufferedImage input = ImageIO.read(source.toFile());
         if (input == null) {
@@ -129,7 +169,7 @@ public class MediaController {
             return;
         }
 
-        double factor = Math.min(1d, Math.min(700d / input.getWidth(), 600d / input.getHeight()));
+        double factor = Math.min(1d, 1080d / Math.max(input.getWidth(), input.getHeight()));
         int w = Math.max(1, (int) Math.round(input.getWidth() * factor));
         int h = Math.max(1, (int) Math.round(input.getHeight() * factor));
 
@@ -140,8 +180,9 @@ public class MediaController {
         g.dispose();
 
         Path storagePath = Path.of(storage).toAbsolutePath().normalize();
-        String outputKey = asset.getId() + "-" + asset.getStorageKey().substring(0, Math.min(24, asset.getStorageKey().length())) + ".jpg";
+        String outputKey = java.util.UUID.randomUUID().toString().replace("-", "") + ".jpg";
         ImageIO.write(output, "jpg", storagePath.resolve(outputKey).toFile());
+        asset.setProcessedSize(Files.size(storagePath.resolve(outputKey)));
         Files.deleteIfExists(source);
 
         asset.complete(outputKey, null, w, h, null);
@@ -154,11 +195,6 @@ public class MediaController {
                 .filter(a -> a.getMediaType().equals("REEL"))
                 .map(this::dto)
                 .toList();
-    }
-
-    @GetMapping("/{id}")
-    public MediaResponse get(@PathVariable Long id) {
-        return media.findById(id).map(this::dto).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
     }
 
     @PostMapping("/{id}/view")
@@ -186,9 +222,12 @@ public class MediaController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 
+        Resource resource = new FileSystemResource(path);
+        MediaType contentType = MediaTypeFactory.getMediaType(resource).orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
+                .contentType(contentType)
                 .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePublic().immutable())
-                .body(new FileSystemResource(path));
+                .body(resource);
     }
 
     private MediaResponse dto(MediaAsset a) {
@@ -201,7 +240,17 @@ public class MediaController {
                 a.getWidth(),
                 a.getHeight(),
                 a.getDurationSeconds(),
-                a.getFailureReason()
+                a.getFailureReason(),
+                a.getOwner().getId(),
+                a.getOwner().getName(),
+                a.getCreatedAt(),
+                a.getSizeBytes(),
+                a.getBitrateKbps(),
+                a.getLikeCount(),
+                a.getReportCount(),
+                a.getShareCount(),
+                a.getCommentCount(),
+                a.isPointsFrozen()
         );
     }
 
@@ -214,6 +263,16 @@ public class MediaController {
             Integer width,
             Integer height,
             Double durationSeconds,
-            String failureReason
+            String failureReason,
+            Long ownerId,
+            String ownerName,
+            java.time.Instant createdAt,
+            long sizeBytes,
+            Integer bitrateKbps,
+            int likeCount,
+            int reportCount,
+            int shareCount,
+            int commentCount,
+            boolean pointsFrozen
     ) {}
 }

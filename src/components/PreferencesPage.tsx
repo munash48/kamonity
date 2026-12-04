@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bell, Shield, Palette, Moon, Sun, Globe, Save } from 'lucide-react';
+import { communityApi } from '../api';
 
 type Preferences = {
   theme: 'light' | 'dark' | 'system';
@@ -10,7 +11,7 @@ type Preferences = {
   timezone: string;
 };
 
-export function PreferencesPage({ onClose }: { onClose: () => void }) {
+export function PreferencesPage({ onClose,userId,token }: { onClose: () => void;userId:number;token:string }) {
   const [prefs, setPrefs] = useState<Preferences>({
     theme: 'system',
     emailNotifications: true,
@@ -20,10 +21,10 @@ export function PreferencesPage({ onClose }: { onClose: () => void }) {
     timezone: 'UTC',
   });
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    alert('Preferences saved!');
-    onClose();
+  const [muteDirectMessages,setMuteDirectMessages]=useState(false);const [saving,setSaving]=useState(false);const [error,setError]=useState('');
+  useEffect(()=>{void communityApi.getUserSettings(userId,token).then(settings=>setMuteDirectMessages(settings.muteDirectMessageNotifications)).catch(err=>setError(err instanceof Error?err.message:'Could not load notification preferences.'));},[userId,token]);
+  const handleSave = async(e: React.FormEvent) => {
+    e.preventDefault();setSaving(true);setError('');try{await communityApi.updateUserSettings(userId,{muteDirectMessageNotifications:muteDirectMessages},token);onClose();}catch(err){setError(err instanceof Error?err.message:'Could not save preferences.');}finally{setSaving(false);}
   };
 
   return (
@@ -105,6 +106,9 @@ export function PreferencesPage({ onClose }: { onClose: () => void }) {
               </label>
             </div>
             <div className="pref-field">
+              <label className="toggle-label"><input type="checkbox" checked={muteDirectMessages} onChange={e=>setMuteDirectMessages(e.target.checked)}/><span className="toggle-slider"></span><div><strong>Direct message notifications</strong><small>Show unread private-message notifications in the notification bell</small></div></label>
+            </div>
+            <div className="pref-field">
               <label className="toggle-label">
                 <input
                   type="checkbox"
@@ -155,9 +159,10 @@ export function PreferencesPage({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
+          {error&&<p role="alert" className="auth-error">{error}</p>}
           <div className="form-actions">
             <button type="button" className="outline-button" onClick={onClose}>Cancel</button>
-            <button type="submit" className="primary-button"><Save size={16} /> Save Preferences</button>
+            <button type="submit" className="primary-button" disabled={saving}><Save size={16} /> {saving?'Saving…':'Save Preferences'}</button>
           </div>
         </form>
       </div>

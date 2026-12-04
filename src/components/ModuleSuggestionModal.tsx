@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { useConfirm } from './ConfirmDialog';
 
 type Props = {
   open: boolean;
@@ -13,6 +14,9 @@ type Props = {
 };
 
 export function ModuleSuggestionModal({ open, busy, error, success, onSubmit, onClose, onRegister, signedIn }: Props) {
+  const confirm = useConfirm();
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
@@ -25,9 +29,9 @@ export function ModuleSuggestionModal({ open, busy, error, success, onSubmit, on
   busyRef.current = busy;
   successRef.current = success;
   closeRef.current = onClose;
-  const cancel = useCallback(() => {
+  const cancel = useCallback(async () => {
     if (busyRef.current) return;
-    if (dirtyRef.current && !successRef.current && !window.confirm('Discard your suggestion?')) return;
+    if (dirtyRef.current && !successRef.current && !await confirmRef.current({title:'Discard your suggestion?',message:'Your unsent suggestion will be lost.',confirmLabel:'Discard suggestion',danger:true})) return;
     closeRef.current();
   }, []);
 

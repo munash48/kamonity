@@ -13,8 +13,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/admin/gamification")
 public class DailyAwardController {
- private final PostRepository posts; private final UserRepository users; private final DailyPostAwardRepository awards; private final PointTransactionRepository transactions; private final AuditEventRepository audit;
- public DailyAwardController(PostRepository posts,UserRepository users,DailyPostAwardRepository awards,PointTransactionRepository transactions,AuditEventRepository audit){this.posts=posts;this.users=users;this.awards=awards;this.transactions=transactions;this.audit=audit;}
+ private final PostRepository posts; private final UserRepository users; private final DailyPostAwardRepository awards; private final PointTransactionRepository transactions; private final AuditEventRepository audit; private final com.kamonity.service.PointsRealtimePublisher pointUpdates;
+ public DailyAwardController(PostRepository posts,UserRepository users,DailyPostAwardRepository awards,PointTransactionRepository transactions,AuditEventRepository audit,com.kamonity.service.PointsRealtimePublisher pointUpdates){this.posts=posts;this.users=users;this.awards=awards;this.transactions=transactions;this.audit=audit;this.pointUpdates=pointUpdates;}
  @Scheduled(cron="0 5 0 * * *",zone="UTC")
  public void awardYesterdayScheduled(){
   try { awardYesterday(); } catch(ResponseStatusException ignored) { }
@@ -27,7 +27,7 @@ public class DailyAwardController {
   LocalDateTime start=yesterday.atStartOfDay(), end=today.atStartOfDay();
   Post winner=posts.findFirstByCreatedAtBetweenOrderByVoteCountDescCreatedAtAsc(start,end).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"No posts to award for yesterday"));
   User author=winner.getAuthor()!=null?winner.getAuthor():users.findByName(winner.getAuthorName()).orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"Post author is not linked"));
-  awards.save(new DailyPostAward(yesterday,winner,author)); author.addPoints(5); transactions.save(new PointTransaction(null,author,winner,"BEST_POST_OF_DAY",5)); audit.save(new AuditEvent(null,"BEST_POST_OF_DAY","POST",winner.getId().toString(),"{\"awardDate\":\""+yesterday+"\"}"));
+  awards.save(new DailyPostAward(yesterday,winner,author)); author.addPoints(5); transactions.save(new PointTransaction(null,author,winner,"BEST_POST_OF_DAY",5)); pointUpdates.publishAfterCommit(author.getId(),author.getPoints()); audit.save(new AuditEvent(null,"BEST_POST_OF_DAY","POST",winner.getId().toString(),"{\"awardDate\":\""+yesterday+"\"}"));
   return Map.of("awardDate",yesterday.toString(),"postId",winner.getId(),"winner",author.getName(),"points",author.getPoints());
  }
 }

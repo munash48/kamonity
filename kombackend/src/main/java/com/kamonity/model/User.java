@@ -25,6 +25,7 @@ public class User {
     @Column(name="profile_complete",nullable=false) private boolean profileComplete=true;
     @Column(name="failed_attempts",nullable=false) private int failedAttempts=0;
     @Column(name="locked_until") private java.time.Instant lockedUntil;
+    @Column(name="avatar_url",length=500) private String avatarUrl;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private java.time.Instant createdAt = java.time.Instant.now();
@@ -55,6 +56,7 @@ public class User {
     public boolean isProfileComplete(){return profileComplete;} public void setProfileComplete(boolean v){profileComplete=v;}
     public int getFailedAttempts(){return failedAttempts;} public void setFailedAttempts(int v){failedAttempts=v;}
     public java.time.Instant getLockedUntil(){return lockedUntil;} public void setLockedUntil(java.time.Instant v){lockedUntil=v;}
+    public String getAvatarUrl(){return avatarUrl;} public void setAvatarUrl(String value){avatarUrl=value;}
     public double getPoints() { return points.doubleValue(); }
     public void setPoints(double points) { this.points = java.math.BigDecimal.valueOf(points); }
     public void addPoints(double amount) { this.points = points.add(java.math.BigDecimal.valueOf(amount)); }

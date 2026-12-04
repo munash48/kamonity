@@ -24,6 +24,10 @@ class UserFollowIntegrationTest {
   long follower=jdbc.queryForObject("SELECT id FROM users WHERE email='member1@demo.kommunity.local'",Long.class);
   long target=jdbc.queryForObject("SELECT id FROM users WHERE email='member2@demo.kommunity.local'",Long.class);
   String followerName=jdbc.queryForObject("SELECT name FROM users WHERE id=?",String.class,follower);
+  jdbc.update("INSERT INTO user_follows(follower_user_id,followed_user_id,notify_posts,notify_comments,notify_votes,notify_reports,created_at) VALUES(?,?,TRUE,TRUE,TRUE,TRUE,CURRENT_TIMESTAMP)",follower,target);
+  mvc.perform(get("/api/v1/users/"+target+"/followers").with(SecurityMockMvcRequestPostProcessors.user(followerName).roles("USER"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(follower)).andExpect(jsonPath("$[0].name").value(followerName));
+  mvc.perform(get("/api/v1/users/"+follower+"/following").with(SecurityMockMvcRequestPostProcessors.user(followerName).roles("USER"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(target));
+  jdbc.update("DELETE FROM user_follows WHERE follower_user_id=? AND followed_user_id=?",follower,target);
   int before=jdbc.queryForObject("SELECT points FROM users WHERE id=?",Integer.class,target);
   var auth=SecurityMockMvcRequestPostProcessors.user(followerName).roles("USER");
   String first=mvc.perform(post("/api/v1/users/"+target+"/follow").with(auth)).andExpect(status().isOk()).andExpect(jsonPath("$.followerCount").value(1)).andExpect(jsonPath("$.following").value(true)).andReturn().getResponse().getContentAsString();

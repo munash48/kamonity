@@ -1,15 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Video, Upload, X, Smile, Image as ImageIcon } from 'lucide-react';
+import { Video, Upload, X, Smile, Image as ImageIcon, Link2, Music } from 'lucide-react';
 import { UploadedMedia } from '../api';
+import '../composer-extras.css';
 
 export const MAX_CHAR_COUNT = 2000;
 export const MAX_FILE_COUNT = 10;
 export const MAX_FILE_SIZE_MB = 10;
 export const MAX_VIDEO_FILE_SIZE_MB = 100;
+export const MAX_AUDIO_FILE_SIZE_MB = 25;
 export const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const SUPPORTED_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
+export const SUPPORTED_AUDIO_TYPES = ['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/aac', 'audio/flac', 'audio/webm'];
+const EMOJI_OPTIONS = ['😀','😂','😍','🥰','😊','😉','🤔','😎','😭','🙏','👏','👍','❤️','🔥','🎉','✨','💯','🌟','💡','🚀','🎵','📷','🌍','✅'];
+export function insertTextAtSelection(text:string,start:number,end:number,insertion:string,maxLength=MAX_CHAR_COUNT):{text:string;caret:number}|null{
+  const next=`${text.slice(0,start)}${insertion}${text.slice(end)}`;
+  return next.length>maxLength?null:{text:next,caret:start+insertion.length};
+}
 
-export type PostMode = 'text' | 'image-url' | 'video-url' | 'upload';
+export type PostMode = 'text' | 'image-url' | 'video-url' | 'link-url' | 'upload';
 
 export interface PostComposerState {
   text: string;
@@ -31,6 +39,7 @@ export interface PostComposerProps {
 
 export function PostComposer({ state, setState, busy, onSubmit }: PostComposerProps) {
   const [dragOver, setDragOver] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [urlPreview, setUrlPreview] = useState<{
     title: string;
     description: string;
@@ -41,7 +50,7 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (state.mode === 'text' && state.url.trim()) {
+    if ((state.mode === 'text' || state.mode === 'link-url') && state.url.trim()) {
       detectLinkPreview(state.url);
     }
   }, [state.url, state.mode]);
@@ -60,6 +69,21 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
 
   const handleModeChange = (mode: PostMode) => {
     setState(s => ({ ...s, mode, url: '', file: null }));
+    setUrlPreview(null);
+  };
+
+  const insertEmoji = (emoji: string) => {
+    const textarea = textareaRef.current;
+    const start = textarea?.selectionStart ?? state.text.length;
+    const end = textarea?.selectionEnd ?? start;
+    const result=insertTextAtSelection(state.text,start,end,emoji);
+    if(!result)return;
+    setState(s => ({ ...s, text: result.text }));
+    setEmojiOpen(false);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(result.caret,result.caret);
+    });
   };
 
   const handleFileUpload = (files: FileList | null) => {
@@ -138,11 +162,12 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
   const fileSizeDisplay = state.file ? formatBytes(state.file.size) : '';
 
   const canSubmit = state.text.trim() || state.url.trim() || state.file !== null;
-  const isValidFileType = state.file ? SUPPORTED_IMAGE_TYPES.includes(state.file.type) || SUPPORTED_VIDEO_TYPES.includes(state.file.type) : true;
-  const isValidFileSize = state.file ? SUPPORTED_VIDEO_TYPES.includes(state.file.type)
-    ? state.file.size <= MAX_VIDEO_FILE_SIZE_MB * 1024 * 1024
-    : state.file.size <= MAX_FILE_SIZE_MB * 1024 * 1024
-    : true;
+  const isAudioFile = Boolean(state.file && (SUPPORTED_AUDIO_TYPES.includes(state.file.type) || state.file.type.startsWith('audio/')));
+  const isValidFileType = state.file ? SUPPORTED_IMAGE_TYPES.includes(state.file.type) || SUPPORTED_VIDEO_TYPES.includes(state.file.type) || isAudioFile : true;
+  const maxFileSize = state.file && SUPPORTED_VIDEO_TYPES.includes(state.file.type)
+    ? MAX_VIDEO_FILE_SIZE_MB * 1024 * 1024
+    : isAudioFile ? MAX_AUDIO_FILE_SIZE_MB * 1024 * 1024 : MAX_FILE_SIZE_MB * 1024 * 1024;
+  const isValidFileSize = state.file ? state.file.size <= maxFileSize : true;
 
   return (
     <form className="composer-card" onSubmit={(e) => { e.preventDefault(); onSubmit(e); }}>
@@ -160,7 +185,7 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
         )}
       </div>
 
-      {urlPreview && state.mode === 'image-url' && (
+      {urlPreview?.image && (state.mode === 'image-url' || state.mode === 'link-url') && (
         <div className="link-preview">
           <a href={urlPreview.url} target="_blank" rel="noopener noreferrer">
             <img src={urlPreview.image} alt={urlPreview.title} className="link-preview-image" />
@@ -197,9 +222,15 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
           type="button"
           onClick={() => handleModeChange('text')}
           className={state.mode === 'text' ? 'composer-tool-active' : ''}
-          title="Text only"
+          title="Text mode"
         >
           <Smile size={16} />
+        </button>
+        <button type="button" onClick={() => setEmojiOpen(open => !open)} className={emojiOpen ? 'composer-tool-active' : ''} title="Choose emoji" aria-expanded={emojiOpen}>
+          <span aria-hidden="true">😀</span>
+        </button>
+        <button type="button" onClick={() => handleModeChange('link-url')} className={state.mode === 'link-url' ? 'composer-tool-active' : ''} title="Add a link">
+          <Link2 size={16} />
         </button>
         <button
           type="button"
@@ -217,6 +248,9 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
         >
           <Video size={16} />
         </button>
+        <button type="button" onClick={() => { handleModeChange('upload'); requestAnimationFrame(() => fileInputRef.current?.click()); }} title="Attach audio">
+          <Music size={16} />
+        </button>
         <button
           type="button"
           onClick={() => handleModeChange('upload')}
@@ -226,6 +260,16 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
           <Upload size={16} />
         </button>
       </div>
+
+      {emojiOpen && <div className="composer-emoji-picker" role="group" aria-label="Choose an emoji">{EMOJI_OPTIONS.map(emoji => <button type="button" key={emoji} onClick={() => insertEmoji(emoji)} aria-label={`Insert ${emoji}`}>{emoji}</button>)}</div>}
+
+      {state.mode === 'link-url' && (
+        <div className="composer-link-entry">
+          <Link2 size={17} aria-hidden="true" />
+          <input type="url" value={state.url} onChange={handleUrlChange} placeholder="Paste a link (https://…)" aria-label="Post link" />
+          {state.url && <button type="button" className="url-clear" onClick={clearUrl} aria-label="Clear link"><X size={14} /></button>}
+        </div>
+      )}
 
       {state.mode === 'image-url' && (
         <div className="composer-input-group">
@@ -270,11 +314,11 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
           <div className="drop-zone-content">
             <Upload size={24} />
             <span>Drag files here or click to upload</span>
-            <small>JPEG, PNG, WebP (images) or MP4, MOV, WebM (videos)</small>
+            <small>JPEG, PNG, WebP images · MP4, MOV, WebM videos · MP3, WAV, M4A, OGG audio (25 MB max)</small>
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+              accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp3,audio/mp4,audio/wav,audio/x-wav,audio/ogg,audio/aac,audio/flac,audio/webm"
               onChange={handleFileInput}
               style={{ display: 'none' }}
             />
@@ -285,7 +329,9 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
           {state.file && (
             <div className="media-preview">
               <div className="media-thumbnail">
-                {state.file.type.startsWith('video/') ? (
+                {isAudioFile ? (
+                  <div className="video-thumbnail audio-thumbnail"><Music size={24} /><span className="video-duration">{state.file.name}</span></div>
+                ) : state.file.type.startsWith('video/') ? (
                   <div className="video-thumbnail">
                     <Video size={32} />
                     <span className="video-duration">{state.file.name}</span>
@@ -318,7 +364,7 @@ export function PostComposer({ state, setState, busy, onSubmit }: PostComposerPr
         className="primary-button"
         disabled={busy || !canSubmit || (!isValidFileType || !isValidFileSize)}
       >
-        {busy ? 'Publishing...' : state.file?.type.startsWith('video/') ? 'Publish Reel' : 'Post'}
+        {busy ? 'Publishing...' : state.file?.type.startsWith('video/') ? 'Publish Reel' : isAudioFile ? 'Publish audio post' : 'Post'}
       </button>
     </form>
   );

@@ -33,6 +33,7 @@ class PostVoteIntegrationTest {
    org.junit.jupiter.api.Assertions.assertEquals(before+1,jdbc.queryForObject("SELECT points FROM users WHERE name=?",Long.class,post.get("authorName").asText()));
    org.junit.jupiter.api.Assertions.assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE action='POST_VOTED' AND actor_user_id=?",Integer.class,voter));
    org.junit.jupiter.api.Assertions.assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM point_transactions WHERE reason='POST_VOTED' AND actor_user_id=?",Integer.class,voter));
+   org.junit.jupiter.api.Assertions.assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM point_transactions WHERE recipient_user_id=? AND reason='POST_VOTED' AND points=1",Integer.class,voter));
    mvc.perform(post("/api/v1/posts/"+postId+"/comments").with(signedIn).contentType(MediaType.APPLICATION_JSON).content("{\"userId\":"+voter+",\"content\":\"A timestamped comment\"}"))
        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.authorName").exists())

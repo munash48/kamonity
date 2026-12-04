@@ -1,3 +1,3 @@
 package com.kamonity.repository;
-import com.kamonity.model.MediaAsset;import org.springframework.data.jpa.repository.JpaRepository;import java.util.List;
-public interface MediaAssetRepository extends JpaRepository<MediaAsset,Long>{List<MediaAsset> findAllByStatusOrderByCreatedAtDesc(String status);}
+import com.kamonity.model.MediaAsset;import org.springframework.data.jpa.repository.JpaRepository;import org.springframework.data.jpa.repository.EntityGraph;import java.util.List;
+public interface MediaAssetRepository extends JpaRepository<MediaAsset,Long>{@EntityGraph(attributePaths="owner") List<MediaAsset> findAllByStatusOrderByCreatedAtDesc(String status);@EntityGraph(attributePaths="owner") MediaAsset findFirstByOwner_IdAndMediaTypeAndContentHashAndStatusInAndCreatedAtAfterOrderByCreatedAtDesc(Long ownerId,String type,String hash,List<String> statuses,java.time.Instant since);long countByOwner_IdAndMediaTypeAndCreatedAtAfter(Long ownerId,String type,java.time.Instant since);}

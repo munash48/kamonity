@@ -1,65 +1,27 @@
-import { Client, type IMessage } from '@stomp/stompjs';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Send, Users, X } from 'lucide-react';
-import { HighlightedText } from './HighlightedText';
+import {Client} from '@stomp/stompjs';
+import {FormEvent,useEffect,useRef,useState} from 'react';
+import {ArrowLeft,MessageCircle,Send,X,Users,CalendarDays,Search,LoaderCircle} from 'lucide-react';
+import {communityApi,type ConversationMessage,type DirectMessage,type FollowMember,type SharedConversation} from '../api';
+import {UserAvatar} from './UserAvatar';
+import {formatRelativeTime} from '../time';
+import '../chat-dm.css';
 
-type ChatMessage = { id: string; userId: number; userName: string; text: string; sentAt: string };
-
-export function ChatPanel({ open, userId, userName, onClose }: { open: boolean; userId: number; userName: string; onClose: () => void }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [text, setText] = useState('');
-  const [connected, setConnected] = useState(false);
-  const [error, setError] = useState('');
-  const client = useRef<Client | null>(null);
-  const list = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const stomp = new Client({
-      brokerURL: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`,
-      reconnectDelay: 3000,
-      onConnect: () => {
-        setConnected(true);
-        setError('');
-        stomp.subscribe('/topic/chat', (frame: IMessage) => {
-          try {
-            const incoming = JSON.parse(frame.body) as ChatMessage;
-            setMessages(previous => [...previous, incoming].slice(-100));
-          } catch { setError('Received an invalid chat message.'); }
-        });
-      },
-      onDisconnect: () => setConnected(false),
-      onWebSocketClose: () => setConnected(false),
-      onWebSocketError: () => setError('Chat connection unavailable; reconnecting.'),
-    });
-    client.current = stomp;
-    stomp.activate();
-    return () => {
-      setConnected(false);
-      client.current = null;
-      void stomp.deactivate();
-    };
-  }, [open]);
-
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [messages]);
-
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    const message = text.trim();
-    if (!message || !client.current?.connected) return;
-    client.current.publish({ destination: '/app/chat.send', body: JSON.stringify({ userId, userName, text: message }) });
-    setText('');
-  };
-
-  if (!open) return null;
-  return <section className="chat-window" aria-label="Community chat">
-    <header><div className="chat-title"><Users size={18} /><div><b>Community chat</b><small>{connected ? 'Connected · live room' : 'Connecting…'}</small></div></div><button aria-label="Close chat" onClick={onClose}><X size={18} /></button></header>
-    <div className="chat-messages" ref={list} aria-live="polite">
-      {messages.length === 0 && <p className="chat-system"><span>💬</span><p>Welcome to the community chat. Messages appear here for everyone connected.</p></p>}
-      {messages.map(message => <div key={message.id} className={`chat-bubble ${message.userId === userId ? 'own-message' : 'system-message'}`}><b>{message.userName}</b><br /><HighlightedText text={message.text}/><small>{new Date(message.sentAt).toLocaleTimeString()}</small></div>)}
-    </div>
-    {error && <p role="status" className="chat-transport">{error}</p>}
-    <form className="chat-compose" onSubmit={send}><input aria-label="Message" value={text} onChange={e => setText(e.target.value)} maxLength={1000} placeholder={connected ? 'Write a message…' : 'Waiting for chat…'} disabled={!connected} /><button className="chat-send" aria-label="Send message" disabled={!connected || !text.trim()}><Send size={15} /></button></form>
-    <div className="chat-transport">Messages are live and not stored after disconnect.</div>
-  </section>;
+type Props={open:boolean;userId:number;userName:string;token:string;initialPeer?:FollowMember|null;onClose:()=>void;onUnreadChange?:(n:number)=>void};
+type ActiveConversation={type:'FRIEND';id:number;title:string;avatarUrl?:string|null}|{type:'GROUP'|'EVENT';id:number;title:string;participantCount:number};
+type ChatMessage=DirectMessage|ConversationMessage;
+const isShared=(message:ChatMessage):message is ConversationMessage=>'scope' in message;
+export function ChatPanel({open,userId,token,initialPeer,onClose,onUnreadChange}:Props){
+ const [friends,setFriends]=useState<FollowMember[]>([]),[groups,setGroups]=useState<SharedConversation[]>([]),[events,setEvents]=useState<SharedConversation[]>([]),[active,setActive]=useState<ActiveConversation|null>(null),[messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(''),[search,setSearch]=useState(''),[listKind,setListKind]=useState<'FRIEND'|'GROUP'|'EVENT'>('FRIEND'),[connected,setConnected]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[clock,setClock]=useState(Date.now());
+ const client=useRef<Client|null>(null),list=useRef<HTMLDivElement>(null),activeRef=useRef<ActiveConversation|null>(null),pendingPeer=useRef<FollowMember|null>(initialPeer||null);
+ useEffect(()=>{activeRef.current=active;},[active]);useEffect(()=>{pendingPeer.current=initialPeer||null;},[initialPeer]);
+ useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),30000);return()=>window.clearInterval(timer);},[]);
+ useEffect(()=>{if(!open||!token||!userId)return;let alive=true;const timer=window.setTimeout(()=>{const calls=listKind==='FRIEND'?[communityApi.getDirectMessageFriends(token,search)]:listKind==='GROUP'?[communityApi.getGroupConversations(token,search)]:[communityApi.getEventConversations(token,search)];void Promise.all(calls).then(([rows])=>{if(!alive)return;if(listKind==='FRIEND'){const members=rows as FollowMember[];setFriends(members);const desired=pendingPeer.current;if(desired){const found=members.find(row=>row.id===desired.id);if(found)setActive({type:'FRIEND',id:found.id,title:found.name,avatarUrl:found.avatarUrl});else setError('Direct messages are available only between mutual followers.');pendingPeer.current=null;}}else if(listKind==='GROUP')setGroups(rows as SharedConversation[]);else setEvents(rows as SharedConversation[]);}).catch(e=>alive&&setError(e instanceof Error?e.message:String(e)));},180);return()=>{alive=false;window.clearTimeout(timer);};},[open,token,userId,listKind,search]);
+ useEffect(()=>{if(!open||!token)return;const stomp=new Client({brokerURL:`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws`,connectHeaders:{Authorization:`Bearer ${token}`},reconnectDelay:2000,heartbeatIncoming:10000,heartbeatOutgoing:10000,debug:()=>{}});stomp.onConnect=()=>{setConnected(true);setError('');stomp.subscribe('/user/queue/direct-message-notifications',frame=>{try{const update=JSON.parse(frame.body) as {unreadCount:number};onUnreadChange?.(update.unreadCount);}catch{/* ignore malformed updates */}});stomp.subscribe('/user/queue/direct-messages',frame=>{try{const incoming=JSON.parse(frame.body) as ChatMessage;const activeChat=activeRef.current;if(isShared(incoming)){if(activeChat&&activeChat.type===incoming.scope&&activeChat.id===incoming.conversationId)setMessages(old=>old.some(m=>m.id===incoming.id)?old:[...old,incoming]);return;}if(activeChat?.type==='FRIEND'&&((incoming.senderId===userId&&incoming.recipientId===activeChat.id)||(incoming.senderId===activeChat.id&&incoming.recipientId===userId))){setMessages(old=>old.some(m=>m.id===incoming.id)?old:[...old,incoming]);if(incoming.recipientId===userId)void communityApi.markDirectMessagesRead(activeChat.id,token).then(()=>communityApi.getDirectMessageUnreadCount(token)).then(x=>onUnreadChange?.(x.unreadCount)).catch(()=>{});}else if(incoming.recipientId===userId)void communityApi.getDirectMessageUnreadCount(token).then(x=>onUnreadChange?.(x.unreadCount)).catch(()=>{});}catch{setError('Invalid message update received.');}});};stomp.onStompError=()=>{setConnected(false);setError('Private-message connection unavailable.');};stomp.onWebSocketClose=()=>setConnected(false);client.current=stomp;void stomp.activate();return()=>{setConnected(false);client.current=null;void stomp.deactivate();};},[open,token,userId,onUnreadChange]);
+ useEffect(()=>{if(!open||!token||!active)return;let alive=true;setLoading(true);setError('');const request=active.type==='FRIEND'?communityApi.getDirectMessages(active.id,token):communityApi.getSharedConversation(active.type,active.id,token);void request.then(rows=>{if(alive)setMessages(rows);}).catch(e=>alive&&setError(e instanceof Error?e.message:String(e))).finally(()=>alive&&setLoading(false));if(active.type==='FRIEND')void communityApi.markDirectMessagesRead(active.id,token).then(()=>communityApi.getDirectMessageUnreadCount(token)).then(x=>onUnreadChange?.(x.unreadCount)).catch(()=>{});return()=>{alive=false;};},[open,token,active?.type,active?.id,onUnreadChange]);
+ useEffect(()=>{list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'});},[messages]);
+ const send=async(e:FormEvent)=>{e.preventDefault();if(!active||!text.trim())return;const body=text.trim();setText('');try{const saved=active.type==='FRIEND'?await communityApi.sendDirectMessage(active.id,body,token):await communityApi.sendSharedConversationMessage(active.type,active.id,body,token);setMessages(old=>old.some(m=>m.id===saved.id)?old:[...old,saved]);}catch(err){setText(body);setError(err instanceof Error?err.message:'Could not send message.');}};
+ const chooseList=(kind:'FRIEND'|'GROUP'|'EVENT')=>{setActive(null);setMessages([]);setError('');setSearch('');setListKind(kind);};
+ if(!open)return null;
+ const listed=listKind==='FRIEND'?friends:listKind==='GROUP'?groups:events;
+ return <section className="chat-window dm-window" aria-label="Messages"><header><div className="chat-title"><MessageCircle size={18}/><div><b>{active?.title||'Messages'}</b><small>{connected?'Connected':'Connecting…'}</small></div></div><button aria-label="Close messages" onClick={onClose}><X size={18}/></button></header>{error&&<p className="dm-error" role="alert">{error}</p>}{active?<><div className="dm-conversation-head"><button className="outline-button" onClick={()=>{setActive(null);setMessages([]);setError('');}}><ArrowLeft size={15}/> Conversations</button>{active.type==='FRIEND'?<UserAvatar name={active.title} url={active.avatarUrl}/>:active.type==='GROUP'?<Users size={17}/>:<CalendarDays size={17}/>}<b>{active.title}</b>{active.type!=='FRIEND'&&<small>{active.participantCount} members</small>}</div><div className="chat-messages" ref={list} aria-live="polite">{loading?<p className="dm-empty"><LoaderCircle className="dm-spinner" size={18}/> Loading messages…</p>:messages.length===0?<p className="dm-empty">No messages yet. Start the conversation.</p>:messages.map(message=><article key={`${isShared(message)?message.scope:'DM'}-${message.id}`} className={`dm-message ${message.senderId===userId?'dm-own':'dm-other'}`}>{message.senderId!==userId&&<UserAvatar name={message.senderName} url={message.senderAvatarUrl}/>}<div><p>{message.body}</p><small title={new Date(message.sentAt).toLocaleString()}>{formatRelativeTime(message.sentAt,new Date(clock))}</small></div></article>)}</div><form className="chat-compose" onSubmit={send}><input aria-label="Message" value={text} onChange={e=>setText(e.target.value)} maxLength={1000} placeholder={`Message ${active.title}…`}/><button className="chat-send" aria-label="Send message" disabled={!text.trim()}><Send size={15}/></button></form></>:<div className="dm-friend-list"><nav className="dm-conversation-tabs"><button className={listKind==='FRIEND'?'active':''} onClick={()=>chooseList('FRIEND')}><MessageCircle size={14}/> Friends</button><button className={listKind==='GROUP'?'active':''} onClick={()=>chooseList('GROUP')}><Users size={14}/> Groups</button><button className={listKind==='EVENT'?'active':''} onClick={()=>chooseList('EVENT')}><CalendarDays size={14}/> Events</button></nav><label className="dm-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={`Search ${listKind==='FRIEND'?'friends':listKind==='GROUP'?'groups':'events'}`}/><button type="button" onClick={()=>setSearch('')} aria-label="Clear search" disabled={!search}><X size={14}/></button></label><h3>{listKind==='FRIEND'?'Friends · mutual follows':listKind==='GROUP'?'Your groups':'Events you’re attending'}</h3>{loading?<p className="dm-empty"><LoaderCircle className="dm-spinner" size={18}/> Loading…</p>:listed.length===0?<p className="dm-empty">{listKind==='FRIEND'?'Follow each other to message privately.':listKind==='GROUP'?'Join a group to open its group chat.':'Choose Going or Maybe on an event to join its chat.'}</p>:listKind==='FRIEND'?(friends.map(friend=><button className="dm-friend" key={friend.id} onClick={()=>{setActive({type:'FRIEND',id:friend.id,title:friend.name,avatarUrl:friend.avatarUrl});setMessages([]);}}><UserAvatar name={friend.name} url={friend.avatarUrl}/><span>{friend.name}</span><MessageCircle size={16}/></button>)):listed.map(conversation=>{const shared=conversation as SharedConversation;return <button className="dm-friend" key={`${shared.type}-${shared.id}`} onClick={()=>{setActive({type:shared.type,id:shared.id,title:shared.title,participantCount:shared.participantCount});setMessages([]);}}>{shared.type==='GROUP'?<Users size={19}/>:<CalendarDays size={19}/>}<span><b>{shared.title}</b><small>{shared.lastMessage||`${shared.participantCount} participants`}</small></span><MessageCircle size={16}/></button>;})}</div>}</section>;
 }

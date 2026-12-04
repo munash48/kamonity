@@ -34,10 +34,11 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.POST,"/api/v1/auth/logout","/api/v1/auth/password/change","/api/v1/auth/me/profile").authenticated();
                 auth.requestMatchers(HttpMethod.POST,"/api/v1/module-suggestions").authenticated();
                 auth.requestMatchers(HttpMethod.GET,"/api/v1/auth/me").authenticated();
-                auth.requestMatchers(HttpMethod.POST,"/api/v1/posts","/api/v1/posts/*/vote","/api/v1/posts/*/comments","/api/v1/posts/*/share","/api/v1/posts/*/report","/api/v1/invitations/**","/api/v1/media/upload","/api/v1/media/*/view","/api/v1/adverts/mine","/api/v1/groups/**","/api/v1/group-replies/**").authenticated();
-                auth.requestMatchers(HttpMethod.PATCH,"/api/v1/groups/**","/api/v1/group-replies/**").authenticated();
-                auth.requestMatchers(HttpMethod.DELETE,"/api/v1/groups/**","/api/v1/group-replies/**").authenticated();
-                auth.requestMatchers(HttpMethod.PUT,"/api/v1/group-replies/**").authenticated();
+                auth.requestMatchers(HttpMethod.POST,"/api/v1/posts","/api/v1/posts/*/vote","/api/v1/posts/*/comments","/api/v1/posts/*/share","/api/v1/posts/*/report","/api/v1/invitations/**","/api/v1/media/upload","/api/v1/media/*/view","/api/v1/media/*/like","/api/v1/media/*/share","/api/v1/media/*/comments","/api/v1/media/*/report","/api/v1/media/*/comments/*/report","/api/v1/media-comments/*","/api/v1/adverts/mine","/api/v1/groups/**","/api/v1/group-replies/**","/api/v1/events/**","/api/v1/conversations/**").authenticated();
+                auth.requestMatchers(HttpMethod.PATCH,"/api/v1/groups/**","/api/v1/group-replies/**","/api/v1/events/**").authenticated();
+                auth.requestMatchers(HttpMethod.DELETE,"/api/v1/groups/**","/api/v1/group-replies/**","/api/v1/events/**","/api/v1/media/*","/api/v1/media/*/like","/api/v1/media-comments/*").authenticated();
+                auth.requestMatchers(HttpMethod.PUT,"/api/v1/group-replies/**","/api/v1/events/**","/api/v1/media/*/like").authenticated();
+                auth.requestMatchers(HttpMethod.GET,"/api/v1/events/**","/api/v1/groups/*/members").authenticated();
                 auth.requestMatchers(HttpMethod.PUT,"/api/v1/users/*/settings","/api/v1/users/*/follows/*","/api/v1/adverts/mine/*").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE,"/api/v1/adverts/mine/*").authenticated();
                 auth.requestMatchers("/api/v1/auth/**").permitAll();

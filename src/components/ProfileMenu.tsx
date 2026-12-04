@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { User, Settings, Bell, HelpCircle, LogOut, Edit } from 'lucide-react';
+import { UserAvatar } from './UserAvatar';
 
 export type UserProfile = {
   id: number;
@@ -140,10 +141,6 @@ export function ProfileMenu({ user, onLogout, items }: { user: UserProfile | nul
     closeMenu();
   };
 
-  const getInitials = (name: string) => {
-    return name.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
-  };
-
   const getAvatarColor = (name: string) => {
     const colors = [
       'bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-pink-500',
@@ -175,19 +172,7 @@ export function ProfileMenu({ user, onLogout, items }: { user: UserProfile | nul
         aria-label="Open profile menu"
         onClick={() => { setOpen(!open); setFocusIndex(open ? -1 : 0); }}
       >
-        {user.avatarUrl ? (
-          <img
-            src={user.avatarUrl}
-            alt=""
-            className="profile-avatar"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-          />
-        ) : null}
-        {!user.avatarUrl && (
-          <span className={`profile-avatar-initials ${user.avatarColor || getAvatarColor(user.name)}`}>
-            {getInitials(user.name)}
-          </span>
-        )}
+        <UserAvatar name={user.name} url={user.avatarUrl} className="profile-avatar-trigger-image" fallbackClassName={`profile-avatar-initials ${user.avatarColor || getAvatarColor(user.name)}`}/>
       </button>
 
       {open && (
@@ -198,13 +183,7 @@ export function ProfileMenu({ user, onLogout, items }: { user: UserProfile | nul
         >
           <div className="profile-dropdown-header">
             <div className="profile-dropdown-avatar">
-              {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt="" className="profile-avatar-large" />
-              ) : (
-                <span className={`profile-avatar-initials-large ${user.avatarColor || getAvatarColor(user.name)}`}>
-                  {getInitials(user.name)}
-                </span>
-              )}
+              <UserAvatar name={user.name} url={user.avatarUrl} className="profile-dropdown-avatar-image" fallbackClassName={`profile-avatar-initials-large ${user.avatarColor || getAvatarColor(user.name)}`}/>
             </div>
             <div className="profile-dropdown-info">
               <div className="profile-dropdown-name">{user.name}</div>
