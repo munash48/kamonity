@@ -29,6 +29,7 @@ public class SecurityConfig {
             .exceptionHandling(errors -> errors.authenticationEntryPoint((request,response,exception) -> response.sendError(org.springframework.http.HttpStatus.UNAUTHORIZED.value())))
             .authorizeHttpRequests(auth -> {
                 auth.requestMatchers("/api/v1/admin/dashboard/reports/**","/api/v1/admin/dashboard/adverts/**").authenticated();
+                auth.requestMatchers("/api/v1/spaces/**").authenticated();
                 auth.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
                 auth.requestMatchers("/api/v1/auth/login","/api/v1/auth/register","/api/v1/auth/test-users/bootstrap").permitAll();
                 auth.requestMatchers(HttpMethod.POST,"/api/v1/auth/logout","/api/v1/auth/password/change","/api/v1/auth/me/profile").authenticated();
@@ -40,6 +41,7 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.PUT,"/api/v1/group-replies/**","/api/v1/events/**","/api/v1/media/*/like").authenticated();
                 auth.requestMatchers(HttpMethod.GET,"/api/v1/events/**","/api/v1/groups/*/members").authenticated();
                 auth.requestMatchers(HttpMethod.PUT,"/api/v1/users/*/settings","/api/v1/users/*/follows/*","/api/v1/adverts/mine/*").authenticated();
+                auth.requestMatchers("/api/v1/renting/**").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE,"/api/v1/adverts/mine/*").authenticated();
                 auth.requestMatchers("/api/v1/auth/**").permitAll();
                 auth.requestMatchers("/api/v1/**", "/ws/**").permitAll().anyRequest().permitAll();

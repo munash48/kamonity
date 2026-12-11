@@ -73,6 +73,34 @@ export type AdminUser = { id:number; name:string; email:string; role:string; sta
 export type AdminInsights = { verifiedAdEarnings:Array<{currency:string;earnedAmount:number;verifiedPaidAmount:number}>; leaderboard:Array<{userId:number;name:string;points:number}>; trendingPosts:Array<{id:number;author:string;content:string;points:number;votes:number;reportCount:number;createdAt:string}> };
 export type AdPaymentLedgerRow = { id:number;advertId:number;advertTitle:string;currency:string;paidAmount:number;earnedAmount:number;campaignStartAt:string;campaignEndAt:string;verifiedAt:string;transactionId:string };
 export type IncomeReport = {startDate:string;endDate:string;totals:Array<{currency:string;campaignEarnings:number;verificationEarnings:number;totalEarnings:number}>};
+export type SpaceListing={id:number;ownerUserId:number;title:string;location:string;description:string;spaceType:string;bedrooms:number;monthlyRentUgx:number;status:'AVAILABLE'|'RENTED'|'REMOVED';createdAt:string;updatedAt:string};
+
+export type TenancyApplicationSummary = {
+  id: number;
+  applicantId: number;
+  applicantName: string;
+  roomId: number;
+  roomName: string;
+  landlord: string;
+  startDate: string;
+  occupants: number;
+  note: string | null;
+  status: 'PENDING' | 'APPROVED' | 'DECLINED';
+  createdAt: string;
+};
+
+export type TenancySummary = {
+  id: number;
+  roomId: number;
+  tenantId: number;
+  tenantName: string;
+  startDate: string;
+  endDate: string | null;
+  monthlyRent: number;
+  securityDeposit: number;
+  status: 'ACTIVE' | 'ENDED' | 'TERMINATED';
+  createdAt: string;
+};
 
 export type PaymentInitiation = {
   paymentUrl: string;
@@ -195,9 +223,9 @@ export const communityApi = {
     return request<PostReportResponse>(`/posts/${postId}/report`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : undefined, body: JSON.stringify({ userId, reasonCode, details }) });
   },
 
-  getNotifications(userId: number): Promise<NotificationBatch> { return request<NotificationBatch>(`/users/${userId}/notifications`); },
-  markNotificationsViewed(userId: number, ids: number[]): Promise<NotificationBatch> {
-    return request<NotificationBatch>(`/users/${userId}/notifications/mark-viewed`, { method: 'POST', body: JSON.stringify({ ids }) });
+  getNotifications(userId: number,token?:string): Promise<NotificationBatch> { return request<NotificationBatch>(`/users/${userId}/notifications`,{headers:token?{Authorization:`Bearer ${token}`}:undefined}); },
+  markNotificationsViewed(userId: number, ids: number[],token?:string): Promise<NotificationBatch> {
+    return request<NotificationBatch>(`/users/${userId}/notifications/mark-viewed`, { method: 'POST', headers:token?{Authorization:`Bearer ${token}`}:undefined, body: JSON.stringify({ ids }) });
   },
   addPodcastAudioLink(title:string,url:string,token:string):Promise<UploadedMedia>{return request('/media/audio-link',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({title,url})});},
   async uploadMedia(userId: number, kind: 'photo' | 'reel' | 'audio', file: File, trimStartSeconds = 0, trimEndSeconds?: number, token?: string): Promise<UploadedMedia> {
@@ -235,6 +263,10 @@ export const communityApi = {
   },
   getAdminSummary(token:string):Promise<AdminSummary>{return request<AdminSummary>('/admin/dashboard/summary',{headers:{Authorization:`Bearer ${token}`}});},
   resetAdminPoints(password:string,token:string):Promise<{usersReset:number}>{return request('/admin/dashboard/points/reset',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({password})});},
+  getSpacesListings(token:string,q=''):Promise<SpaceListing[]>{return request(`/spaces/listings?q=${encodeURIComponent(q)}`,{headers:{Authorization:`Bearer ${token}`}});},
+  createSpaceListing(input:Pick<SpaceListing,'title'|'location'|'description'|'spaceType'|'bedrooms'|'monthlyRentUgx'>,token:string):Promise<SpaceListing>{return request('/spaces/listings',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  updateSpaceListing(id:number,input:Pick<SpaceListing,'title'|'location'|'description'|'spaceType'|'bedrooms'|'monthlyRentUgx'>,token:string):Promise<SpaceListing>{return request(`/spaces/listings/${id}`,{method:'PUT',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify(input)});},
+  deleteSpaceListing(id:number,token:string):Promise<void>{return request(`/spaces/listings/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});},
   getAdminInsights(token:string):Promise<AdminInsights>{return request<AdminInsights>('/admin/dashboard/insights',{headers:{Authorization:`Bearer ${token}`}});},
   getAdminAdPaymentLedger(token:string):Promise<AdPaymentLedgerRow[]>{return request<AdPaymentLedgerRow[]>('/admin/dashboard/ad-payments',{headers:{Authorization:`Bearer ${token}`}});},
   getAdminIncomeReport(startDate:string,endDate:string,token:string):Promise<IncomeReport>{const params=new URLSearchParams({startDate,endDate});return request<IncomeReport>(`/admin/dashboard/income-report?${params}`,{headers:{Authorization:`Bearer ${token}`}});},
@@ -320,5 +352,27 @@ export const communityApi = {
     } catch {
       return null;
     }
+  },
+
+  getRentingApplications(userId: number, token: string): Promise<TenancyApplicationSummary[]> {
+    return request<TenancyApplicationSummary[]>(`/renting/applications?userId=${userId}`, { headers: { Authorization: `Bearer ${token}` } });
+  },
+  getPendingRentingApplications(token: string): Promise<TenancyApplicationSummary[]> {
+    return request<TenancyApplicationSummary[]>('/renting/applications/pending', { headers: { Authorization: `Bearer ${token}` } });
+  },
+  createRentingApplication(input: { userId: number; roomId: number; startDate: string; occupants: number; note?: string }, token: string): Promise<{ id: number; roomId: number; status: string; createdAt: string; message: string }> {
+    return request('/renting/applications', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(input) });
+  },
+  approveRentingApplication(id: number, adminId: number, token: string): Promise<TenancyApplicationSummary> {
+    return request(`/renting/applications/${id}/approve?adminId=${adminId}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  },
+  declineRentingApplication(id: number, adminId: number, reason: string, token: string): Promise<TenancyApplicationSummary> {
+    return request(`/renting/applications/${id}/decline`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ adminId, reason }) });
+  },
+  getMyTenancies(userId: number, token: string): Promise<TenancySummary[]> {
+    return request<TenancySummary[]>(`/renting/tenancies?userId=${userId}`, { headers: { Authorization: `Bearer ${token}` } });
+  },
+  getAllActiveTenancies(token: string): Promise<TenancySummary[]> {
+    return request<TenancySummary[]>('/renting/tenancies/active', { headers: { Authorization: `Bearer ${token}` } });
   },
 };

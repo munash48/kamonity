@@ -25,11 +25,14 @@ import { UserAvatar } from './components/UserAvatar';
 import { applyPointUpdates, connectPointsRealtime } from './pointsRealtime';
 import { useConfirm } from './components/ConfirmDialog';
 import { useVerifiedUsers, VerifiedName } from './components/VerifiedName';
+import { SpacesPage } from './components/SpacesPage';
+import { RentingPage } from './components/RentingPage';
+import './spaces.css';
 
-const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast'];
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces (Rent)', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'My Club (CMIS)', 'Markets', 'Assets (Registry)', 'My Online CV', 'Settings'];
-function Face({ name,avatarUrl }: { name: string;avatarUrl?:string|null }) {
-  return <UserAvatar name={name} url={avatarUrl}/>;
+const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast', 'Renting', 'Assets'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+function Face({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
+  return <UserAvatar name={name} url={avatarUrl} />;
 }
 
 function Modal({ title, close, children }: { title?: string; close: () => void; children: React.ReactNode }) {
@@ -50,15 +53,16 @@ function PostMedia({ post }: { post: Post }) {
   const link = post.mediaLink;
   const pathname = link ? new URL(link, window.location.href).pathname.toLowerCase() : '';
   const imageLink = /\.(avif|gif|jpe?g|png|webp|bmp)$/.test(pathname);
+  const thumbnailLink=Boolean(link&&new URL(link,window.location.href).hostname==='encrypted-tbn0.gstatic.com');
   const videoLink = /\.(m3u8|mp4|mov|ogv|webm)$/.test(pathname);
 
   return <>
     {post.media?.type === 'PHOTO' && <img className="post-media" src={post.media.url} alt="Post attachment" loading="lazy" />}
     {post.media?.type === 'REEL' && <video className="post-media" src={post.media.url} poster={post.media.posterUrl || undefined} controls playsInline preload="metadata" />}
     {post.media?.type === 'AUDIO' && <audio className="post-audio" src={post.media.url} controls preload="metadata" aria-label="Post audio attachment" />}
-    {link && imageLink && <img className="post-media" src={link} alt="Linked post media" loading="lazy" />}
+    {link && (imageLink||thumbnailLink) && <img className={`post-media post-media-linked-image${thumbnailLink?' post-media-thumbnail':''}`} src={link} alt="Linked post media" loading="lazy" />}
     {link && videoLink && <video className="post-media" src={link} controls playsInline preload="metadata" />}
-    {link && !imageLink && !videoLink && <iframe className="post-media post-media-embed" src={link} title="Embedded post media" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />}
+    {link && !imageLink && !thumbnailLink && !videoLink && <iframe className="post-media post-media-embed" src={link} title="Embedded post media" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />}
   </>;
 }
 
@@ -122,6 +126,7 @@ export default function App() {
   const [suggestionBusy, setSuggestionBusy] = useState(false);
   const [adminDetail, setAdminDetail] = useState<import('./api').AdminSuggestionDetail | null>(null);
   const [adminRole, setAdminRole] = useState(false);
+  const [spacesRoute,setSpacesRoute]=useState(()=>window.location.pathname==='/spaces'||sessionStorage.getItem('kommunity-post-login-route')==='/spaces');
   const [adminSuggestions, setAdminSuggestions] = useState<import('./api').AdminSuggestion[]>([]);
   const [adminSuggestionQuery, setAdminSuggestionQuery] = useState('');
   const [adminSuggestionError, setAdminSuggestionError] = useState('');
@@ -145,8 +150,12 @@ export default function App() {
       JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     } catch { /* expired or malformed tokens are rejected by the API */ }
   }, [dark]);
+  useEffect(()=>{const onPop=()=>setSpacesRoute(window.location.pathname==='/spaces');window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
+  const leaveSpaces=()=>{window.history.pushState({},'', '/');setSpacesRoute(false);};
+
   const installSession = (session: import('./api').AuthUser) => {
     localStorage.setItem('kommunity-access-token', session.accessToken);
+    if(sessionStorage.getItem('kommunity-post-login-route')==='/spaces'){sessionStorage.removeItem('kommunity-post-login-route');window.history.replaceState({},'', '/spaces');setSpacesRoute(true);}
     setUserId(session.id);
     setCurrentUser({id:session.id,name:session.name,email:session.email,avatarUrl:session.avatarUrl||null,role:session.role,profileComplete:session.profileComplete,mustChangePassword:session.mustChangePassword});
     setAdminRole(session.role==='ADMIN');
@@ -203,7 +212,12 @@ export default function App() {
     const shown = b.items.slice(0, 5);
     setNoticeItems(shown);
     setUnread(b.unreadCount);
-    if (shown.length) setUnread((await communityApi.markNotificationsViewed(userId, shown.map(n => n.id))).unreadCount);
+    if(shown.length){
+      setNoticeItems(items=>items.map(item=>shown.some(visible=>visible.id===item.id)?{...item,readAt:item.readAt||new Date().toISOString()}:item));
+      setUnread(Math.max(0,b.unreadCount-shown.filter(item=>!item.readAt).length));
+      try{const marked=await communityApi.markNotificationsViewed(userId,shown.filter(item=>!item.readAt).map(item=>item.id));setNoticeItems(items=>items.map(item=>shown.some(visible=>visible.id===item.id)?{...item,readAt:item.readAt||new Date().toISOString()}:item));setUnread(marked.unreadCount);}
+      catch{const latest=await communityApi.getNotifications(userId).catch(()=>null);if(latest)setUnread(latest.unreadCount);}
+    }
   };
 
   const publish = async (e: React.FormEvent) => {
@@ -427,7 +441,7 @@ export default function App() {
     setCurrentUser(null);setUserId(0);setAdminRole(false);setProfileGateOpen(false);setAuthChecked(true);
   };
 
-  const openAuth = (_tab:'login'|'register'='login')=>{window.location.assign('/login');};
+  const openAuth = (_tab:'login'|'register'='login')=>{if(spacesRoute)sessionStorage.setItem('kommunity-post-login-route','/spaces');window.location.assign('/login');};
   const saveCompletedProfile = async (profile:CompleteProfile)=>{
     const token=localStorage.getItem('kommunity-access-token');if(!token)return;
     try{const session=await communityApi.completeProfile(token,{...profile,interestTags:profile.interestTags.split(',').map(x=>x.trim()).filter(Boolean)});installSession(session);setProfileGateOpen(false);setProfileError('');}
@@ -459,8 +473,9 @@ const filtered = useMemo(() => posts.filter(p =>
   }, [tabPosts.length, visiblePostCount, query]);
 
   if(!authChecked)return <main className="auth-page"><section className="auth-card"><p>Checking your database session…</p></section></main>;
-  if(!currentUser)return <AuthPage onAuthenticated={installSession}/>;
+  if(!currentUser)return spacesRoute&&window.location.pathname!=='/login'?<main className="spaces-shell spaces-signed-out"><header className="spaces-topbar"><a className="spaces-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="spaces-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="spaces-eyebrow">SPACES MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to browse and list spaces.</p><button className="spaces-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>:<AuthPage onAuthenticated={installSession}/>;
   if(currentUser.mustChangePassword)return <main className="auth-page"><section className="auth-card"><h1>Change your password</h1><p>{error||'Your account must change its password before continuing.'}</p><form onSubmit={async e=>{e.preventDefault();const token=localStorage.getItem('kommunity-access-token');if(!token)return;const form=e.currentTarget;const data=new FormData(form);try{const session=await communityApi.changePassword(token,String(data.get('currentPassword')),String(data.get('newPassword')));installSession(session);}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}}}><label>Current password<input name="currentPassword" type="password" required autoComplete="current-password"/></label><label>New password<input name="newPassword" type="password" required minLength={10} autoComplete="new-password"/></label><button className="primary-button">Change password</button></form><button className="auth-link" onClick={()=>void logout()}>Sign out</button></section></main>;
+  if(spacesRoute&&currentUser)return <SpacesPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
   if(profileGateOpen&&!currentUser.profileComplete)return <ProfileCompletionPage initial={profileDraft} onSave={saveCompletedProfile} onSignOut={()=>void logout()} error={profileError}/>;
   if(currentUser.role==='ADMIN'&&activeTab==='Admin')return <AdminDashboard adminUserId={currentUser.id} user={currentUser} query={query} onQueryChange={setQuery} dark={dark} onToggleTheme={toggleTheme} onSignOut={()=>void logout()}/>;
 
@@ -488,24 +503,23 @@ const filtered = useMemo(() => posts.filter(p =>
           <button className="icon-button" onClick={() => setTab('Events')} aria-label="Events">
             <CalendarDays />
           </button>
-          <div ref={noticeRef}>
-            <button className="icon-button notification-anchor" onClick={() => void notices()} aria-label={`Notifications ${unread} unread`}>
+          <div ref={noticeRef} className="notification-popover-anchor">
+            <button className="icon-button notification-anchor" onClick={() => void notices()} aria-label={`Notifications ${unread} unread`} aria-expanded={noticeOpen}>
               <Bell />
-              {unread + dmUnread > 0 && <i>{Math.min(unread + dmUnread, 99)}</i>}
+              {unread > 0 && <i aria-label={`${unread} unread notifications`}>{Math.min(unread, 99)}</i>}
             </button>
             {noticeOpen && (
-              <div className="notification-popover">
-                <b>Notifications · {unread} unread</b>
-                {noticeItems.map(n => (
+              <section className="notification-popover" aria-label="Notifications">
+                <header className="notification-popover-header"><div><span className="eyebrow">YOUR ACTIVITY</span><h2>Notifications</h2></div><span className="notification-unread-count">{unread} unread</span></header>
+                {noticeItems.length===0?<p className="notification-popover-empty">You’re all caught up.</p>:<div className="notification-menu-list">{noticeItems.map(n => (
                   <button key={n.id} className="notification-menu-item" onClick={() => {
                     setNoticeOpen(false);
                     if(n.activityType==='DIRECT_MESSAGE'&&n.deepLink){const peerId=Number(n.deepLink.split('/').filter(Boolean).pop());if(Number.isFinite(peerId)){const friend=communityUsers.find(person=>person.id===peerId);setDmPeer({id:peerId,name:friend?.name||'Friend',avatarUrl:friend?.avatarUrl||null});setChatOpen(true);void communityApi.markDirectMessagesRead(peerId,localStorage.getItem('kommunity-access-token')||'').then(()=>communityApi.getDirectMessageUnreadCount(localStorage.getItem('kommunity-access-token')||'')).then(result=>setDmUnread(result.unreadCount)).catch(()=>{});}return;}if (n.deepLink) location.assign(n.deepLink);
                   }}>
-                    <HighlightedText text={n.message}/>
-                    <small>{formatRelativeTime(n.createdAt)}</small>
+                    <span className={`notification-menu-marker ${n.readAt?'notification-menu-read':''}`} aria-hidden="true"/><span className="notification-menu-copy"><span className="notification-menu-message"><HighlightedText text={n.message}/></span><small>{formatRelativeTime(n.createdAt)}</small></span>
                   </button>
-                ))}
-              </div>
+                ))}</div>}
+              </section>
             )}
           </div>
           <button className="icon-button" onClick={toggleTheme}>
@@ -533,8 +547,8 @@ const filtered = useMemo(() => posts.filter(p =>
             <div className="side-heading">YOUR KOMMUNITY</div>
             {modules.map((m, i) => (
               <button key={m} className={`menu-item ${activeModule === m ? 'menu-active' : ''}`}
-                onClick={() => { setModule(m); if (m === 'My Online CV') setProfilePage('profile'); else setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
-                <span className="menu-icon">{i === 0 ? <Crown size={16} /> : <Users size={16} />}</span>
+                onClick={() => { setModule(m); if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (m === 'Renting') setTab('Renting'); if (m === 'Assets') setTab('Assets'); if (!['Spaces and Assets', 'My Online CV', 'Renting', 'Assets'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
+                <span className="menu-icon">{i === 0 ? <Crown size={16} /> : i === 3 ? <Home size={16} /> : i === 4 ? <Users size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>
               </button>
             ))}
@@ -568,6 +582,10 @@ const filtered = useMemo(() => posts.filter(p =>
             <GroupsPage userId={userId} token={localStorage.getItem('kommunity-access-token')||''} onToast={setToastMessage}/>
           ) : activeTab === 'Events' ? (
             <EventsPage userId={userId} token={localStorage.getItem('kommunity-access-token')||''} onToast={setToastMessage} onReport={async(eventId,commentId)=>{const reason=window.prompt('Report reason: SPAM, ABUSE, MISINFORMATION, HARASSMENT or OTHER','OTHER');if(!reason)return;try{await communityApi.reportEvent(eventId,{reasonCode:reason,commentId},localStorage.getItem('kommunity-access-token')||'');setToastMessage('Event report submitted.');}catch(e){setError(e instanceof Error?e.message:String(e));}}}/>
+          ) : activeTab === 'Renting' ? (
+            <RentingPage token={localStorage.getItem('kommunity-access-token')||''} userId={userId} />
+          ) : activeTab === 'Assets' ? (
+            <div className="renting-page"><h2>Assets Module</h2><p>Asset registry, rent tracking, and metadata management.</p></div>
           ) : ['Reels','Gallery','Podcast','Galleries'].includes(activeTab) ? (
             <MediaGallery kind={activeTab==='Reels'?'REEL':activeTab==='Podcast'?'AUDIO':'PICTURE'} userId={userId} token={localStorage.getItem('kommunity-access-token')||''} profileComplete={Boolean(currentUser?.profileComplete)} onAuth={()=>openAuth('register')} onProfile={(id,name)=>openUserProfile({id,name})} onToast={setToastMessage}/>
           ) : (
