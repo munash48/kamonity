@@ -178,6 +178,7 @@ export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, o
               <button key={m} className={`menu-item ${m === 'Spaces and Assets' ? 'menu-active' : ''}`} onClick={() => {
                 if (m === 'Spaces and Assets') onBack();
                 else if (m === 'Billionaires') { window.location.href = '/'; }
+                else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{menuIcon(i)}</span>
                 <span>{m}</span>
