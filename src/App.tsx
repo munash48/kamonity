@@ -40,7 +40,7 @@ import './club.css';
 import './markets.css';
 
 const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast', 'Renting', 'Assets'];
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 function Face({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
   return <UserAvatar name={name} url={avatarUrl} />;
 }
@@ -575,7 +575,7 @@ const filtered = useMemo(() => posts.filter(p =>
             <div className="side-heading">YOUR KOMMUNITY</div>
             {modules.map((m, i) => (
               <button key={m} className={`menu-item ${activeModule === m ? 'menu-active' : ''}`}
-                onClick={() => { setModule(m); if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if(m==='Education (School-EMIS)'){window.open('/education','_blank','noopener,noreferrer');return;} if(m==='Sacco App'){window.open('/sacco','_blank','noopener,noreferrer');return;} if(m==='Church (CMIS)'){window.open('/church','_blank','noopener,noreferrer');return;} if(m==='My Club (CMIS)'){window.open('/club','_blank','noopener,noreferrer');return;} if(m==='Markets'){window.open('/markets','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (m === 'Renting') setTab('Renting'); if (m === 'Assets') setTab('Assets'); if (!['Spaces and Assets', 'Education (School-EMIS)', 'Sacco App', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Renting', 'Assets'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
+                onClick={() => { setModule(m); if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if(m==='Education (School-EMIS)'){window.open('/education','_blank','noopener,noreferrer');return;} if(m==='Sacco App'){window.open('/sacco','_blank','noopener,noreferrer');return;} if(m==='Church (CMIS)'){window.open('/church','_blank','noopener,noreferrer');return;} if(m==='My Club (CMIS)'){window.open('/club','_blank','noopener,noreferrer');return;} if(m==='Markets'){window.open('/markets','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (!['Spaces and Assets', 'Education (School-EMIS)', 'Sacco App', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
                 <span className="menu-icon">{i === 0 ? <Crown size={16} /> : i === 3 ? <Home size={16} /> : i === 4 ? <Users size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>
               </button>

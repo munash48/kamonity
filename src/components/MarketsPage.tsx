@@ -5,7 +5,7 @@ import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Products', 'Vendors', 'Orders', 'Prices', 'Categories', 'Promotions', 'Stock', 'Payments'];
 
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 
 export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, onLogout }: {
   token: string;
@@ -156,11 +156,7 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
             </button>
             <button className="menu-item">
               <span className="menu-icon"><Tag size={16} /></span>
-              <span>Tax &amp; Fees</span>
-            </button>
-            <button className="menu-item">
-              <span className="menu-icon"><Store size={16} /></span>
-              <span>Vendor Onboarding</span>
+              <span>Taxes and Fees</span>
             </button>
           </section>
           <button className="module-suggestion-launcher" onClick={() => {}}>

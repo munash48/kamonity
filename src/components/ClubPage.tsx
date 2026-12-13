@@ -5,7 +5,7 @@ import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Clubs', 'Members', 'Events', 'Meetings', 'News', 'Projects', 'Donations', 'Gallery'];
 
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 
 export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onLogout }: {
   token: string;
