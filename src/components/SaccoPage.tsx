@@ -5,7 +5,7 @@ import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Members', 'Savings', 'Loans', 'Payments', 'Contributions', 'Dividends', 'Reports', 'Meetings'];
 
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 
 export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, onLogout }: {
   token: string;
@@ -143,6 +143,9 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
                 else if (m === 'Billionaires') { window.location.href = '/'; }
                 else if (m === 'Spaces and Assets') { window.open('/spaces', '_blank', 'noopener,noreferrer'); }
                 else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'My Club (CMIS)') { window.open('/club', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{i === 0 ? <Users size={16} /> : i === 5 ? <PiggyBank size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>

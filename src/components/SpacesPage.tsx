@@ -7,7 +7,7 @@ const empty = { title: '', location: '', description: '', spaceType: 'APARTMENT'
 
 const tabs = ['Browse', 'Rent', 'Land', 'Building', 'Room', 'Utilities'];
 
-const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 
 export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, onLogout }: {
   token: string;
@@ -180,6 +180,9 @@ export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, o
                 else if (m === 'Billionaires') { window.location.href = '/'; }
                 else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
                 else if (m === 'Sacco App') { window.open('/sacco', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'My Club (CMIS)') { window.open('/club', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{menuIcon(i)}</span>
                 <span>{m}</span>

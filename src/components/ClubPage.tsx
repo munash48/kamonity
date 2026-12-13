@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react';
+import { Bell, LogOut, Moon, Plus, Search, Sun, Trophy, User, Users, CalendarDays } from 'lucide-react';
+import { ProfileMenu } from './ProfileMenu';
+import { communityApi, type NotificationItem } from '../api';
+
+const tabs = ['Clubs', 'Members', 'Events', 'Meetings', 'News', 'Projects', 'Donations', 'Gallery'];
+
+const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+
+export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onLogout }: {
+  token: string;
+  userId: number;
+  user: { id: number; name: string; email: string; avatarUrl?: string | null };
+  dark: boolean;
+  onToggleTheme: () => void;
+  onBack: () => void;
+  onLogout: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [notices, setNotices] = useState<NotificationItem[]>([]);
+  const [unread, setUnread] = useState(0);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const [activeTab, setActiveTab] = useState('Clubs');
+
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        const batch = await communityApi.getNotifications(userId, token);
+        setNotices(batch.items.slice(0, 5));
+        setUnread(batch.unreadCount);
+      } catch {
+        // silent - notifications are optional
+      }
+    };
+    void fetchNotifications();
+  }, [userId, token]);
+
+  useEffect(() => {
+    if (!noticesOpen) return;
+    const close = (event: MouseEvent) => {
+      if (noticeRef.current && !noticeRef.current.contains(event.target as Node)) setNoticesOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [noticesOpen]);
+
+  const openNotifications = async () => {
+    if (noticesOpen) { setNoticesOpen(false); return; }
+    setNoticesOpen(true);
+  };
+
+  const browseData = [];
+
+  const getResultsTitle = () => {
+    switch (activeTab) {
+      case 'Clubs': return 'Club Directory';
+      case 'Members': return 'Membership Records';
+      case 'Events': return 'Club Events';
+      case 'Meetings': return 'Meeting Calendar';
+      case 'News': return 'Club News';
+      case 'Projects': return 'Community Projects';
+      case 'Donations': return 'Donation Log';
+      case 'Gallery': return 'Photo Gallery';
+      default: return 'Overview';
+    }
+  };
+
+  const getTabIcon = (tab: string) => {
+    switch (tab) {
+      case 'Clubs': return <Users size={14} />;
+      case 'Members': return <User size={14} />;
+      case 'Events': return <CalendarDays size={14} />;
+      case 'Meetings': return <CalendarDays size={14} />;
+      case 'News': return <Users size={14} />;
+      case 'Projects': return <Trophy size={14} />;
+      case 'Donations': return <Trophy size={14} />;
+      case 'Gallery': return <Users size={14} />;
+      default: return <Trophy size={14} />;
+    }
+  };
+
+  const menuIcon = (i: number) => (i === 9 ? <Trophy size={16} /> : <Users size={16} />);
+
+  const openModule = (m: string) => {
+    if (m === 'My Club (CMIS)') onBack();
+    else if (m === 'Billionaires') { window.location.href = '/'; }
+    else if (m === 'Spaces and Assets') { window.open('/spaces', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Sacco App') { window.open('/sacco', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
+  };
+
+  return (
+    <div className="app-shell club-shell" data-theme={dark ? "dark" : "light"}>
+      <header className="topbar club-app-topbar">
+        <a className="brand club-shell-brand" href="/" onClick={event => { event.preventDefault(); onBack(); }}>
+          <span className="brand-mark"><span>K</span></span>
+          <span className="brand-word">KOMMUNITY</span>
+        </a>
+        <span className="club-header-title">CLUB · CMIS</span>
+        <nav className="top-actions">
+          <div className="club-notice-wrap" ref={noticeRef}>
+            <button className="icon-button notification-anchor" aria-label={`Notifications ${unread} unread`} aria-expanded={noticesOpen} onClick={() => void openNotifications()}>
+              <Bell />
+              {unread > 0 && <i>{Math.min(unread, 99)}</i>}
+            </button>
+            {noticesOpen && (
+              <section className="notification-popover club-notification-popover" aria-label="Notifications">
+                <header className="notification-popover-header">
+                  <div><span className="eyebrow">YOUR ACTIVITY</span><h2>Notifications</h2></div>
+                  <span className="notification-unread-count">{unread} unread</span>
+                </header>
+                {notices.length === 0 ? (
+                  <p className="notification-popover-empty">You're all caught up</p>
+                ) : (
+                  <div className="notification-menu-list">
+                    {notices.map(item => (
+                      <button key={item.id} className="notification-menu-item" onClick={() => { setNoticesOpen(false); if (item.deepLink) location.assign(item.deepLink); }}>
+                        <span className={`notification-menu-marker ${item.readAt ? 'notification-menu-read' : ''}`} aria-hidden="true" />
+                        <span className="notification-menu-copy">
+                          <span className="notification-menu-message">{item.message}</span>
+                          <small>{new Date(item.createdAt).toLocaleString()}</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+          <button className="icon-button club-theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={onToggleTheme}>
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <ProfileMenu user={user} onLogout={onLogout} items={[
+            { label: 'View profile', icon: <User size={16} />, onClick: () => {} },
+            { label: 'Log out', icon: <LogOut size={16} />, onClick: onLogout, destructive: true },
+          ]} />
+        </nav>
+      </header>
+
+      <main className="layout-grid">
+        <aside className="left-column">
+          <section className="side-card menu-card">
+            <div className="side-heading">YOUR KOMMUNITY</div>
+            {modules.map((m, i) => (
+              <button key={m} className={`menu-item ${m === 'My Club (CMIS)' ? 'menu-active' : ''}`} onClick={() => { openModule(m); }}>
+                <span className="menu-icon">{menuIcon(i)}</span>
+                <span>{m}</span>
+              </button>
+            ))}
+            <button className="menu-item">
+              <span className="menu-icon"><Trophy size={16} /></span>
+              <span>Membership Tiers</span>
+            </button>
+            <button className="menu-item">
+              <span className="menu-icon"><CalendarDays size={16} /></span>
+              <span>Activity Feed</span>
+            </button>
+            <button className="menu-item">
+              <span className="menu-icon"><Users size={16} /></span>
+              <span>Leadership</span>
+            </button>
+          </section>
+          <button className="module-suggestion-launcher" onClick={() => {}}>
+            <Plus size={16} /> Suggest new module
+          </button>
+        </aside>
+
+        <section className="feed-column">
+          <div className="welcome-line">
+            <div>
+              <span className="eyebrow">KOMMUNITY · CLUB MODULE</span>
+              <h1>Your club, <em>in motion.</em></h1>
+            </div>
+          </div>
+
+          <nav className="feed-tabs">
+            {tabs.map(t => (
+              <button key={t} className={activeTab === t ? 'tab-active' : ''} onClick={() => setActiveTab(t)}>
+                {getTabIcon(t)}
+                {t}
+              </button>
+            ))}
+          </nav>
+
+          <section className="club-page">
+            <div className="club-hero">
+              <span className="club-eyebrow">KOMMUNITY MODULE · CLUB</span>
+              <h1>Run your club like a pro.</h1>
+              <p>Manage memberships, events, projects, and donations. Powered by KOMMUNITY identity.</p>
+              <div className="club-search">
+                <Search size={18} />
+                <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search members, events, projects..." />
+                <button className="club-primary">
+                  <Plus size={17} /> Add Record
+                </button>
+              </div>
+            </div>
+
+            <div className="club-results-heading">
+              <div>
+                <h2>{getResultsTitle()}</h2>
+                <span>{browseData.length} record{browseData.length === 1 ? '' : 's'}</span>
+              </div>
+            </div>
+
+            <div className="club-empty">
+              <Trophy size={30} />
+              <b>Coming soon</b>
+              <span>Connect your club's records to start managing membership here.</span>
+            </div>
+
+            <footer className="club-footer">One KOMMUNITY identity · Club data isolated in its own module.</footer>
+          </section>
+        </section>
+      </main>
+    </div>
+  );
+}
