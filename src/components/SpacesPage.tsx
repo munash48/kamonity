@@ -179,6 +179,7 @@ export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, o
                 if (m === 'Spaces and Assets') onBack();
                 else if (m === 'Billionaires') { window.location.href = '/'; }
                 else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Sacco App') { window.open('/sacco', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{menuIcon(i)}</span>
                 <span>{m}</span>

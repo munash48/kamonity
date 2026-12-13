@@ -140,8 +140,8 @@ export function EducationPage({ token, userId, user, dark, onToggleTheme, onBack
               <button key={m} className={`menu-item ${m === 'Education (School-EMIS)' ? 'menu-active' : ''}`} onClick={() => {
                 if (m === 'Education (School-EMIS)') onBack();
                 else if (m === 'Billionaires') { window.location.href = '/'; }
-                else if (m === 'Spaces and Assets') { window.location.href = '/spaces'; }
-                else if (m === 'Renting') { setTimeout(() => { window.location.href = '/renting'; }, 100); }
+                else if (m === 'Spaces and Assets') { window.open('/spaces', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Sacco App') { window.open('/sacco', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{i === 0 ? <BookOpen size={16} /> : i === 3 ? <BookOpen size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>
