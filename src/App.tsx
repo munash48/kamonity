@@ -27,7 +27,9 @@ import { useConfirm } from './components/ConfirmDialog';
 import { useVerifiedUsers, VerifiedName } from './components/VerifiedName';
 import { SpacesPage } from './components/SpacesPage';
 import { RentingPage } from './components/RentingPage';
+import { EducationPage } from './components/EducationPage';
 import './spaces.css';
+import './education.css';
 
 const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast', 'Renting', 'Assets'];
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Renting', 'Assets', 'Sacco App', 'Investment', 'Education (School-EMIS)', 'Faith (FMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
@@ -127,6 +129,7 @@ export default function App() {
   const [adminDetail, setAdminDetail] = useState<import('./api').AdminSuggestionDetail | null>(null);
   const [adminRole, setAdminRole] = useState(false);
   const [spacesRoute,setSpacesRoute]=useState(()=>window.location.pathname==='/spaces'||sessionStorage.getItem('kommunity-post-login-route')==='/spaces');
+  const [educationRoute,setEducationRoute]=useState(()=>window.location.pathname==='/education'||sessionStorage.getItem('kommunity-post-login-route')==='/education');
   const [adminSuggestions, setAdminSuggestions] = useState<import('./api').AdminSuggestion[]>([]);
   const [adminSuggestionQuery, setAdminSuggestionQuery] = useState('');
   const [adminSuggestionError, setAdminSuggestionError] = useState('');
@@ -150,8 +153,8 @@ export default function App() {
       JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     } catch { /* expired or malformed tokens are rejected by the API */ }
   }, [dark]);
-  useEffect(()=>{const onPop=()=>setSpacesRoute(window.location.pathname==='/spaces');window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
-  const leaveSpaces=()=>{window.history.pushState({},'', '/');setSpacesRoute(false);};
+  useEffect(()=>{const onPop=()=>{setSpacesRoute(window.location.pathname==='/spaces');setEducationRoute(window.location.pathname==='/education');};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
+  const leaveSpaces=()=>{window.history.pushState({},'', '/');setSpacesRoute(false);setEducationRoute(false);};
 
   const installSession = (session: import('./api').AuthUser) => {
     localStorage.setItem('kommunity-access-token', session.accessToken);
@@ -473,9 +476,14 @@ const filtered = useMemo(() => posts.filter(p =>
   }, [tabPosts.length, visiblePostCount, query]);
 
   if(!authChecked)return <main className="auth-page"><section className="auth-card"><p>Checking your database session…</p></section></main>;
-  if(!currentUser)return spacesRoute&&window.location.pathname!=='/login'?<main className="spaces-shell spaces-signed-out"><header className="spaces-topbar"><a className="spaces-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="spaces-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="spaces-eyebrow">SPACES MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to browse and list spaces.</p><button className="spaces-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>:<AuthPage onAuthenticated={installSession}/>;
+  if(!currentUser) {
+    if (spacesRoute && window.location.pathname !== '/login') return <main className="spaces-shell spaces-signed-out"><header className="spaces-topbar"><a className="spaces-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="spaces-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="spaces-eyebrow">SPACES MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to browse and list spaces.</p><button className="spaces-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>;
+    if (educationRoute && window.location.pathname !== '/login') return <main className="education-shell education-signed-out"><header className="education-topbar"><a className="education-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="education-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="education-eyebrow">EDUCATION MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to manage your school.</p><button className="education-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>;
+    return <AuthPage onAuthenticated={installSession}/>;
+  }
   if(currentUser.mustChangePassword)return <main className="auth-page"><section className="auth-card"><h1>Change your password</h1><p>{error||'Your account must change its password before continuing.'}</p><form onSubmit={async e=>{e.preventDefault();const token=localStorage.getItem('kommunity-access-token');if(!token)return;const form=e.currentTarget;const data=new FormData(form);try{const session=await communityApi.changePassword(token,String(data.get('currentPassword')),String(data.get('newPassword')));installSession(session);}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}}}><label>Current password<input name="currentPassword" type="password" required autoComplete="current-password"/></label><label>New password<input name="newPassword" type="password" required minLength={10} autoComplete="new-password"/></label><button className="primary-button">Change password</button></form><button className="auth-link" onClick={()=>void logout()}>Sign out</button></section></main>;
   if(spacesRoute&&currentUser)return <SpacesPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
+  if(educationRoute&&currentUser)return <EducationPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
   if(profileGateOpen&&!currentUser.profileComplete)return <ProfileCompletionPage initial={profileDraft} onSave={saveCompletedProfile} onSignOut={()=>void logout()} error={profileError}/>;
   if(currentUser.role==='ADMIN'&&activeTab==='Admin')return <AdminDashboard adminUserId={currentUser.id} user={currentUser} query={query} onQueryChange={setQuery} dark={dark} onToggleTheme={toggleTheme} onSignOut={()=>void logout()}/>;
 
@@ -547,7 +555,7 @@ const filtered = useMemo(() => posts.filter(p =>
             <div className="side-heading">YOUR KOMMUNITY</div>
             {modules.map((m, i) => (
               <button key={m} className={`menu-item ${activeModule === m ? 'menu-active' : ''}`}
-                onClick={() => { setModule(m); if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (m === 'Renting') setTab('Renting'); if (m === 'Assets') setTab('Assets'); if (!['Spaces and Assets', 'My Online CV', 'Renting', 'Assets'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
+                onClick={() => { setModule(m); if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if(m==='Education (School-EMIS)'){window.open('/education','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (m === 'Renting') setTab('Renting'); if (m === 'Assets') setTab('Assets'); if (!['Spaces and Assets', 'Education (School-EMIS)', 'My Online CV', 'Renting', 'Assets'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
                 <span className="menu-icon">{i === 0 ? <Crown size={16} /> : i === 3 ? <Home size={16} /> : i === 4 ? <Users size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>
               </button>
