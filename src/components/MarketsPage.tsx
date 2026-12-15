@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, LogOut, Moon, Plus, Search, ShoppingBag, Store, Sun, Tag, User, Users, DollarSign } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
+import { ModuleAdvertStack } from './ModuleAdvertStack';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Products', 'Vendors', 'Orders', 'Prices', 'Categories', 'Promotions', 'Stock', 'Payments', 'My Stall', 'Taxes and Fees'];
@@ -176,6 +177,8 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
               </button>
             ))}
           </nav>
+
+          <ModuleAdvertStack />
 
           <section className="markets-page">
             <div className="markets-hero">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Building2, Crown, Home, LogOut, MapPin, Moon, Plus, Search, Sun, Trash2, User, Users } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
+import { ModuleAdvertStack } from './ModuleAdvertStack';
 import { communityApi, type NotificationItem, type SpaceListing } from '../api';
 
 const empty = { title: '', location: '', description: '', spaceType: 'APARTMENT' as const, bedrooms: 1, monthlyRentUgx: 0 };
@@ -213,6 +214,8 @@ export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, o
               </button>
             ))}
           </nav>
+
+          <ModuleAdvertStack />
 
           {error && <p className="spaces-error" role="alert">{error}</p>}
 

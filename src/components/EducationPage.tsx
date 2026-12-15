@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, BookOpen, GraduationCap, LogOut, Moon, Plus, Search, Sun, User, Users, Utensils, DollarSign } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
+import { ModuleAdvertStack } from './ModuleAdvertStack';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['School', 'Classes', 'Students Mgt.', 'Staff Mgt.', 'Fees Mgt.', 'Class Rooms', 'Meals', 'Extra Curricular'];
@@ -184,6 +185,8 @@ export function EducationPage({ token, userId, user, dark, onToggleTheme, onBack
               </button>
             ))}
           </nav>
+
+          <ModuleAdvertStack />
 
           <section className="education-page">
             <div className="education-hero">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, Church, Cross, HeartHandshake, LogOut, Moon, Plus, Search, Sun, User, Users } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
+import { ModuleAdvertStack } from './ModuleAdvertStack';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Congregation', 'Services', 'Sermons', 'Small Groups', 'Donations', 'Events', 'Members', 'Volunteers'];
@@ -184,6 +185,8 @@ export function ChurchPage({ token, userId, user, dark, onToggleTheme, onBack, o
               </button>
             ))}
           </nav>
+
+          <ModuleAdvertStack />
 
           <section className="church-page">
             <div className="church-hero">

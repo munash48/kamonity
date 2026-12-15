@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, LogOut, Moon, Plus, Search, Sun, Trophy, User, Users, CalendarDays } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
+import { ModuleAdvertStack } from './ModuleAdvertStack';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Clubs', 'Members', 'Events', 'Meetings', 'News', 'Projects', 'Donations', 'Gallery'];
@@ -184,6 +185,8 @@ export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onL
               </button>
             ))}
           </nav>
+
+          <ModuleAdvertStack />
 
           <section className="club-page">
             <div className="club-hero">
