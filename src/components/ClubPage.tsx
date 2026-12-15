@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, LogOut, Moon, Plus, Search, Sun, Trophy, User, Users, CalendarDays } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
 import { ModuleAdvertStack } from './ModuleAdvertStack';
+import { SubscribeLauncher } from './SubscribeLauncher';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Clubs', 'Members', 'Events', 'Meetings', 'News', 'Projects', 'Donations', 'Gallery'];
@@ -168,6 +169,7 @@ export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onL
           <button className="module-suggestion-launcher" onClick={() => {}}>
             <Plus size={16} /> Suggest new module
           </button>
+          <SubscribeLauncher userId={userId} userName={user.name} />
         </aside>
 
         <section className="feed-column">

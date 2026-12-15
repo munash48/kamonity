@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, Briefcase, LogOut, Moon, Plus, Search, Sun, User, Users, FileText, Building2, UserPlus, DollarSign } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
 import { ModuleAdvertStack } from './ModuleAdvertStack';
+import { SubscribeLauncher } from './SubscribeLauncher';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Job Board', 'Applicants', 'Candidates', 'Interviews', 'Offers', 'Contracts', 'Payroll', 'Reports'];
@@ -156,6 +157,7 @@ export function EmploymentPage({ token, userId, user, dark, onToggleTheme, onBac
           <button className="module-suggestion-launcher" onClick={() => {}}>
             <Plus size={16} /> Suggest new module
           </button>
+          <SubscribeLauncher userId={userId} userName={user.name} />
         </aside>
 
         <section className="feed-column">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, Landmark, LogOut, Moon, PiggyBank, Plus, Search, Sun, User, Users } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
 import { ModuleAdvertStack } from './ModuleAdvertStack';
+import { SubscribeLauncher } from './SubscribeLauncher';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Members', 'Savings', 'Loans', 'Payments', 'Contributions', 'Dividends', 'Reports', 'Meetings', 'Shareholder Account', 'Loan Calculator', 'Governance'];
@@ -163,6 +164,7 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
           <button className="module-suggestion-launcher" onClick={() => {}}>
             <Plus size={16} /> Suggest new module
           </button>
+          <SubscribeLauncher userId={userId} userName={user.name} />
         </aside>
 
         <section className="feed-column">

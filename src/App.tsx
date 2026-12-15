@@ -33,6 +33,7 @@ import { ChurchPage } from './components/ChurchPage';
 import { ClubPage } from './components/ClubPage';
 import { MarketsPage } from './components/MarketsPage';
 import { EmploymentPage } from './components/EmploymentPage';
+import { SubscribeLauncher } from './components/SubscribeLauncher';
 import './spaces.css';
 import './education.css';
 import './sacco.css';
@@ -589,6 +590,7 @@ const filtered = useMemo(() => posts.filter(p =>
           <button className="module-suggestion-launcher" ref={suggestionTriggerRef} onClick={openSuggestion}>
             <Plus size={16} /> Suggest new module
           </button>
+          <SubscribeLauncher userId={userId} userName={currentUser?.name} onRequireAuth={() => openAuth('register')} />
           {adminRole && <button className="module-admin-launcher" onClick={async () => { await loadAdminSuggestions(); setAdminOpen(true); }}>Admin Dashboard · Module Suggestions</button>}
         </aside>
 

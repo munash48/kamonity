@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Moon, Search, Sun } from 'lucide-react';
 import { useConfirm } from './ConfirmDialog';
 import { communityApi, type AdminAdvert, type AdminReport, type AdminSummary, type AdminUser, type AdminSuggestion, type AdminInsights, type AdPaymentLedgerRow, type IncomeReport } from '../api';
+import { revenueSummary, BILLABLE_MODULES } from '../subscriptions';
 import { ProfileMenu } from './ProfileMenu';
 
 const permissionOptions = [
@@ -26,6 +27,7 @@ export function AdminDashboard({ adminUserId, user, query, onQueryChange, dark, 
   const [incomeEndDate,setIncomeEndDate]=useState(()=>new Date().toISOString().slice(0,10));
   const [incomeReport,setIncomeReport]=useState<IncomeReport|null>(null);
   const [incomeLoading,setIncomeLoading]=useState(false);
+  const [subscriptionRevenue, setSubscriptionRevenue] = useState<ReturnType<typeof revenueSummary> | null>(null);
   const [profileTarget,setProfileTarget]=useState<{userId:number;name:string}|null>(null);
   const [suggestionToReject,setSuggestionToReject]=useState<AdminSuggestion|null>(null);
   const [rejectReason,setRejectReason]=useState('');
@@ -60,6 +62,7 @@ export function AdminDashboard({ adminUserId, user, query, onQueryChange, dark, 
       if(results[5].status==='fulfilled')setInsights(results[5].value);else failures.push('insights');
       if(results[6].status==='fulfilled')setPaymentLedger(results[6].value);else failures.push('payment ledger');
       if(results[7].status==='fulfilled')setVerifications(results[7].value);else failures.push('verification requests');
+      setSubscriptionRevenue(revenueSummary(30));
       if(failures.length)setError(`Some dashboard data could not load: ${failures.join(', ')}. Other database results remain available.`);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load admin dashboard.'); }
     finally { setLoading(false); }
@@ -140,6 +143,20 @@ export function AdminDashboard({ adminUserId, user, query, onQueryChange, dark, 
     {error && <p className="admin-dashboard-error" role="alert">{error}</p>}
     {loading && !summary ? <section className="admin-dashboard-panel"><p>Loading dashboard data…</p></section> : <>
       <section className="admin-dashboard-panel" aria-label="Income report"><div className="admin-panel-heading"><div><h2>Income report</h2><p>Ad campaign earnings accrued during the selected inclusive date range, grouped by currency.</p></div></div><form className="admin-income-filter" onSubmit={event=>void loadIncomeReport(event)}><label>Start date<input type="date" required value={incomeStartDate} max={incomeEndDate||undefined} onChange={event=>setIncomeStartDate(event.target.value)}/></label><label>End date<input type="date" required value={incomeEndDate} min={incomeStartDate||undefined} onChange={event=>setIncomeEndDate(event.target.value)}/></label><button className="primary-button" type="submit" disabled={incomeLoading}>{incomeLoading?'Calculating…':'Generate report'}</button></form>{incomeReport&&<div className="admin-income-results" aria-live="polite"><p>{incomeReport.startDate} through {incomeReport.endDate}</p>{incomeReport.totals.length?incomeReport.totals.map(total=><article className="admin-income-currency" key={total.currency}><h3>{total.currency}</h3><div><span>Campaign earnings</span><strong>{new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(total.campaignEarnings)} {total.currency}</strong></div><div><span>Verification badge earnings</span><strong>{new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(total.verificationEarnings)} {total.currency}</strong></div><div className="admin-income-total"><span>Total earnings</span><strong>{new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(total.totalEarnings)} {total.currency}</strong></div></article>):<p className="admin-empty">No campaign or verification earnings in this period.</p>}</div>}</section>
+      <section className="admin-dashboard-panel" aria-label="Subscription revenue"><div className="admin-panel-heading"><div><h2>Module subscription revenue (30 days)</h2><p>Credits sold and subscription charges recorded in the local credit ledger.</p></div></div>{subscriptionRevenue ? subscriptionRevenue.count > 0 ? (
+        <>
+          <div className="admin-income-results">
+            <p>Subscription credits: <strong>{subscriptionRevenue.credits.toLocaleString()}</strong> · Subscription money: <strong>{subscriptionRevenue.money.toLocaleString()} UGX</strong></p>
+            {subscriptionRevenue.byModule.length ? subscriptionRevenue.byModule.map(m => (
+              <article className="admin-income-currency" key={m.moduleKey}>
+                <h3>{BILLABLE_MODULES.find(b => b.key === m.moduleKey)?.name ?? m.moduleKey}</h3>
+                <div><span>Credits charged</span><strong>{m.credits.toLocaleString()}</strong></div>
+                <div><span>Money (UGX)</span><strong>{m.money.toLocaleString()} UGX</strong></div>
+              </article>
+            )) : <p className="admin-empty">No subscription revenue in the last 30 days.</p>}
+          </div>
+        </>
+      ) : <p className="admin-empty">No subscription revenue recorded.</p> : <p className="admin-empty">Loading…</p>}</section>
       <section className="admin-insights-grid" aria-label="Earnings and community insights">
         <article className="admin-dashboard-panel admin-insight-card"><div className="admin-panel-heading"><div><h2>Verified ad earnings</h2><p>Accrued from signed, verified payments and campaign dates.</p></div><button className="outline-button" onClick={()=>setEarningsOpen(true)}>Ledger · {paymentLedger.length}</button></div>{insights?.verifiedAdEarnings.length?insights.verifiedAdEarnings.map(item=><div className="admin-insight-money" key={item.currency}><strong>{new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(item.earnedAmount)}</strong><span>{item.currency}</span><small>verified paid: {new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(item.verifiedPaidAmount)} {item.currency}</small></div>):<p className="admin-empty">No verified payments recorded.</p>}</article>
         <article className="admin-dashboard-panel admin-insight-card"><div className="admin-panel-heading"><div><h2>Leaderboard</h2><p>Top users by persisted points.</p></div></div>{insights?.leaderboard.length?<ol className="admin-insight-list">{insights.leaderboard.slice(0,5).map((item,index)=><li key={item.userId}><span className="admin-insight-rank">{index+1}</span><button type="button" className="profile-name-link" onClick={()=>setProfileTarget({userId:item.userId,name:item.name})}>{item.name}</button><strong>{item.points} pts</strong></li>)}</ol>:<p className="admin-empty">No leaderboard data.</p>}</article>

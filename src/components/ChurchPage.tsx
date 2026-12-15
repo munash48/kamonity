@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, Church, Cross, HeartHandshake, LogOut, Moon, Plus, Search, Sun, User, Users } from 'lucide-react';
 import { ProfileMenu } from './ProfileMenu';
 import { ModuleAdvertStack } from './ModuleAdvertStack';
+import { SubscribeLauncher } from './SubscribeLauncher';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Congregation', 'Services', 'Sermons', 'Small Groups', 'Donations', 'Events', 'Members', 'Volunteers'];
@@ -168,6 +169,7 @@ export function ChurchPage({ token, userId, user, dark, onToggleTheme, onBack, o
           <button className="module-suggestion-launcher" onClick={() => {}}>
             <Plus size={16} /> Suggest new module
           </button>
+          <SubscribeLauncher userId={userId} userName={user.name} />
         </aside>
 
         <section className="feed-column">
