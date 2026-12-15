@@ -153,6 +153,7 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
                 else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
                 else if (m === 'My Club (CMIS)') { window.open('/club', '_blank', 'noopener,noreferrer'); }
                 else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Employment (ERM)') { window.open('/employment', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{i === 0 ? <Users size={16} /> : i === 5 ? <PiggyBank size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>

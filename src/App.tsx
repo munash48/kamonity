@@ -32,12 +32,14 @@ import { SaccoPage } from './components/SaccoPage';
 import { ChurchPage } from './components/ChurchPage';
 import { ClubPage } from './components/ClubPage';
 import { MarketsPage } from './components/MarketsPage';
+import { EmploymentPage } from './components/EmploymentPage';
 import './spaces.css';
 import './education.css';
 import './sacco.css';
 import './church.css';
 import './club.css';
 import './markets.css';
+import './employment.css';
 
 const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast', 'Renting', 'Assets'];
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
@@ -142,6 +144,7 @@ export default function App() {
   const [churchRoute,setChurchRoute]=useState(()=>window.location.pathname==='/church'||sessionStorage.getItem('kommunity-post-login-route')==='/church');
   const [clubRoute,setClubRoute]=useState(()=>window.location.pathname==='/club'||sessionStorage.getItem('kommunity-post-login-route')==='/club');
   const [marketsRoute,setMarketsRoute]=useState(()=>window.location.pathname==='/markets'||sessionStorage.getItem('kommunity-post-login-route')==='/markets');
+  const [employmentRoute,setEmploymentRoute]=useState(()=>window.location.pathname==='/employment'||sessionStorage.getItem('kommunity-post-login-route')==='/employment');
   const [adminSuggestions, setAdminSuggestions] = useState<import('./api').AdminSuggestion[]>([]);
   const [adminSuggestionQuery, setAdminSuggestionQuery] = useState('');
   const [adminSuggestionError, setAdminSuggestionError] = useState('');
@@ -165,8 +168,8 @@ export default function App() {
       JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     } catch { /* expired or malformed tokens are rejected by the API */ }
   }, [dark]);
-  useEffect(()=>{const onPop=()=>{setSpacesRoute(window.location.pathname==='/spaces');setEducationRoute(window.location.pathname==='/education');setSaccoRoute(window.location.pathname==='/sacco');setChurchRoute(window.location.pathname==='/church');setClubRoute(window.location.pathname==='/club');setMarketsRoute(window.location.pathname==='/markets');};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
-  const leaveSpaces=()=>{window.history.pushState({},'', '/');setSpacesRoute(false);setEducationRoute(false);setSaccoRoute(false);setChurchRoute(false);setClubRoute(false);setMarketsRoute(false);};
+  useEffect(()=>{const onPop=()=>{setSpacesRoute(window.location.pathname==='/spaces');setEducationRoute(window.location.pathname==='/education');setSaccoRoute(window.location.pathname==='/sacco');setChurchRoute(window.location.pathname==='/church');setClubRoute(window.location.pathname==='/club');setMarketsRoute(window.location.pathname==='/markets');setEmploymentRoute(window.location.pathname==='/employment');};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
+  const leaveSpaces=()=>{window.history.pushState({},'', '/');setSpacesRoute(false);setEducationRoute(false);setSaccoRoute(false);setChurchRoute(false);setClubRoute(false);setMarketsRoute(false);setEmploymentRoute(false);};
 
   const installSession = (session: import('./api').AuthUser) => {
     localStorage.setItem('kommunity-access-token', session.accessToken);
@@ -495,6 +498,7 @@ const filtered = useMemo(() => posts.filter(p =>
     if (churchRoute && window.location.pathname !== '/login') return <main className="church-shell church-signed-out"><header className="church-topbar"><a className="church-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="church-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="church-eyebrow">CHURCH MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to manage your ministry.</p><button className="church-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>;
     if (clubRoute && window.location.pathname !== '/login') return <main className="club-shell club-signed-out"><header className="club-topbar"><a className="club-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="club-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="club-eyebrow">CLUB MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to manage your club.</p><button className="club-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>;
     if (marketsRoute && window.location.pathname !== '/login') return <main className="markets-shell markets-signed-out"><header className="markets-topbar"><a className="markets-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="markets-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="markets-eyebrow">MARKETS MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to trade in the market.</p><button className="markets-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>;
+    if (employmentRoute && window.location.pathname !== '/login') return <main className="employment-shell employment-signed-out"><header className="employment-topbar"><a className="employment-brand" href="/" onClick={event=>{event.preventDefault();leaveSpaces();}}>KOMMUNITY</a><button className="employment-primary" onClick={()=>openAuth('login')}>Sign in</button></header><section><span className="employment-eyebrow">EMPLOYMENT MODULE</span><h1>One KOMMUNITY account. Every module.</h1><p>Sign in to KOMMUNITY to manage your team.</p><button className="employment-primary" onClick={()=>openAuth('login')}>Continue with KOMMUNITY</button></section></main>;
     return <AuthPage onAuthenticated={installSession}/>;
   }
   if(currentUser.mustChangePassword)return <main className="auth-page"><section className="auth-card"><h1>Change your password</h1><p>{error||'Your account must change its password before continuing.'}</p><form onSubmit={async e=>{e.preventDefault();const token=localStorage.getItem('kommunity-access-token');if(!token)return;const form=e.currentTarget;const data=new FormData(form);try{const session=await communityApi.changePassword(token,String(data.get('currentPassword')),String(data.get('newPassword')));installSession(session);}catch(err){setError(err instanceof Error?err.message:'Password change failed.');}}}><label>Current password<input name="currentPassword" type="password" required autoComplete="current-password"/></label><label>New password<input name="newPassword" type="password" required minLength={10} autoComplete="new-password"/></label><button className="primary-button">Change password</button></form><button className="auth-link" onClick={()=>void logout()}>Sign out</button></section></main>;
@@ -504,6 +508,7 @@ const filtered = useMemo(() => posts.filter(p =>
   if(churchRoute&&currentUser)return <ChurchPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
   if(clubRoute&&currentUser)return <ClubPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
   if(marketsRoute&&currentUser)return <MarketsPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
+  if(employmentRoute&&currentUser)return <EmploymentPage token={localStorage.getItem('kommunity-access-token')||''} userId={currentUser.id} user={{id:currentUser.id,name:currentUser.name,email:currentUser.email,avatarUrl:currentUser.avatarUrl}} dark={dark} onToggleTheme={toggleTheme} onBack={leaveSpaces} onLogout={()=>void logout()}/>;
   if(profileGateOpen&&!currentUser.profileComplete)return <ProfileCompletionPage initial={profileDraft} onSave={saveCompletedProfile} onSignOut={()=>void logout()} error={profileError}/>;
   if(currentUser.role==='ADMIN'&&activeTab==='Admin')return <AdminDashboard adminUserId={currentUser.id} user={currentUser} query={query} onQueryChange={setQuery} dark={dark} onToggleTheme={toggleTheme} onSignOut={()=>void logout()}/>;
 
@@ -575,7 +580,7 @@ const filtered = useMemo(() => posts.filter(p =>
             <div className="side-heading">YOUR KOMMUNITY</div>
             {modules.map((m, i) => (
               <button key={m} className={`menu-item ${activeModule === m ? 'menu-active' : ''}`}
-                onClick={() => { setModule(m); if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if(m==='Education (School-EMIS)'){window.open('/education','_blank','noopener,noreferrer');return;} if(m==='Sacco App'){window.open('/sacco','_blank','noopener,noreferrer');return;} if(m==='Church (CMIS)'){window.open('/church','_blank','noopener,noreferrer');return;} if(m==='My Club (CMIS)'){window.open('/club','_blank','noopener,noreferrer');return;} if(m==='Markets'){window.open('/markets','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (!['Spaces and Assets', 'Education (School-EMIS)', 'Sacco App', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
+                onClick={() => { setModule(m); if(m==='Employment (ERM)'){window.open('/employment','_blank','noopener,noreferrer');return;} if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if(m==='Education (School-EMIS)'){window.open('/education','_blank','noopener,noreferrer');return;} if(m==='Sacco App'){window.open('/sacco','_blank','noopener,noreferrer');return;} if(m==='Church (CMIS)'){window.open('/church','_blank','noopener,noreferrer');return;} if(m==='My Club (CMIS)'){window.open('/club','_blank','noopener,noreferrer');return;} if(m==='Markets'){window.open('/markets','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (!['Employment (ERM)', 'Spaces and Assets', 'Education (School-EMIS)', 'Sacco App', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
                 <span className="menu-icon">{i === 0 ? <Crown size={16} /> : i === 3 ? <Home size={16} /> : i === 4 ? <Users size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>
               </button>

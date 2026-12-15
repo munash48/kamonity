@@ -95,6 +95,7 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
     else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
     else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
     else if (m === 'My Club (CMIS)') { window.open('/club', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Employment (ERM)') { window.open('/employment', '_blank', 'noopener,noreferrer'); }
   };
 
   return (

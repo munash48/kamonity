@@ -91,6 +91,7 @@ export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onL
     else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
     else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
     else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Employment (ERM)') { window.open('/employment', '_blank', 'noopener,noreferrer'); }
   };
 
   return (

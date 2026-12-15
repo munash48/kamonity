@@ -146,6 +146,7 @@ export function EducationPage({ token, userId, user, dark, onToggleTheme, onBack
                 else if (m === 'Church (CMIS)') { window.open('/church', '_blank', 'noopener,noreferrer'); }
                 else if (m === 'My Club (CMIS)') { window.open('/club', '_blank', 'noopener,noreferrer'); }
                 else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
+                else if (m === 'Employment (ERM)') { window.open('/employment', '_blank', 'noopener,noreferrer'); }
               }}>
                 <span className="menu-icon">{i === 0 ? <BookOpen size={16} /> : i === 3 ? <BookOpen size={16} /> : <Users size={16} />}</span>
                 <span>{m}</span>

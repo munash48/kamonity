@@ -91,6 +91,7 @@ export function ChurchPage({ token, userId, user, dark, onToggleTheme, onBack, o
     else if (m === 'Education (School-EMIS)') { window.open('/education', '_blank', 'noopener,noreferrer'); }
     else if (m === 'My Club (CMIS)') { window.open('/club', '_blank', 'noopener,noreferrer'); }
     else if (m === 'Markets') { window.open('/markets', '_blank', 'noopener,noreferrer'); }
+    else if (m === 'Employment (ERM)') { window.open('/employment', '_blank', 'noopener,noreferrer'); }
   };
 
   return (
