@@ -29,7 +29,8 @@ export const BILLABLE_MODULES: BillableModule[] = [
   { key: 'settings', name: 'Settings', billable: false, comingSoon: true },
 ];
 
-// Pricing constants (spec defaults; admins would override via billing settings).
+// Free subscription: once per lifetime per module.
+// Paid subscriptions are 30-day terms; free tier is a single lifetime grant.
 export const FREE_RECORD_LIMIT = 50;
 export const CREDITS_PER_RECORD_PER_DAY = 10;
 export const TERM_DAYS = 30;
@@ -57,6 +58,7 @@ export interface Subscription {
   creditsCharged: number;
   startedAt: string;
   expiresAt: string;
+  lifetimeFree?: boolean;
 }
 
 export interface Wallet {
@@ -203,11 +205,13 @@ export function subscribe(userId: number, userName: string, selectedKeys: Module
     if (line.credits > 0) {
       wallet.balance -= line.credits;
       if (wallet.balance < 0) {
-        // Should not happen after the purchase step, but never leave a negative balance.
         wallet.balance = 0;
       }
       wallet.ledger.unshift({ id: uid('led'), type: 'SUBSCRIPTION_CHARGE', credits: -line.credits, reason: `Subscription · ${line.name}`, moduleKey: line.moduleKey, subscriptionId: sub.id, createdAt: new Date(now).toISOString() });
       addRevenue({ source: 'SUBSCRIPTIONS', moduleKey: line.moduleKey, userId, userName, credits: line.credits, moneyAmount: creditsToUgx(line.credits), currency: 'UGX', status: 'VERIFIED' });
+    } else {
+      // Free tier: mark as lifetime free so it can't be claimed again.
+      sub.lifetimeFree = true;
     }
     wallet.subscriptions = wallet.subscriptions.filter(s => s.moduleKey !== line.moduleKey);
     wallet.subscriptions.push(sub);
@@ -216,6 +220,11 @@ export function subscribe(userId: number, userName: string, selectedKeys: Module
 
   saveWallet(userId, wallet);
   return { ok: true, purchased: toBuy, active };
+}
+
+export function hasFreeLifetimeSubscription(userId: number, moduleKey: ModuleKey): boolean {
+  const wallet = loadWallet(userId);
+  return wallet.subscriptions.some(s => s.moduleKey === moduleKey && s.tier === 'FREE' && s.lifetimeFree);
 }
 
 export function walletHistory(userId: number, limit = 8): CreditLedgerEntry[] {

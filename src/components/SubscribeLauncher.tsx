@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { CreditCard, X } from 'lucide-react';
 import {
   BILLABLE_MODULES, ModuleKey, quote, subscribe, loadWallet,
-  creditsToUgx, priceBreakdown, subscriptionBadge, type Quote, type SubscribeResult,
+  creditsToUgx, priceBreakdown, subscriptionBadge, hasFreeLifetimeSubscription,
+  type Quote, type SubscribeResult,
 } from '../subscriptions';
 
 type Props = {
@@ -58,6 +59,14 @@ export function SubscribeLauncher({ userId, userName, recordCounts = {}, onRequi
 
   const billableRows = BILLABLE_MODULES;
 
+  const hasFreeLifetime = useMemo(() => {
+    const set = new Set<ModuleKey>();
+    billableRows.forEach(mod => {
+      if (hasFreeLifetimeSubscription(userId, mod.key)) set.add(mod.key);
+    });
+    return set;
+  }, [userId, walletTick]);
+
   return (
     <>
       <button
@@ -99,19 +108,29 @@ export function SubscribeLauncher({ userId, userName, recordCounts = {}, onRequi
                   {billableRows.map(mod => {
                     const checked = selected.includes(mod.key);
                     const records = recordCounts[mod.key] ?? 0;
+                    const alreadyFree = hasFreeLifetime.has(mod.key);
                     return (
-                      <li key={mod.key} className={`subscribe-row ${mod.comingSoon ? 'subscribe-row-soon' : ''}`}>
-                        <input
-                          type="checkbox"
-                          id={`subscribe-${mod.key}`}
-                          checked={checked}
-                          disabled={!mod.billable || mod.comingSoon}
-                          onChange={() => toggle(mod.key, mod.billable, mod.comingSoon)}
-                        />
+                      <li key={mod.key} className={`subscribe-row ${mod.comingSoon ? 'subscribe-row-soon' : ''} ${alreadyFree ? 'subscribe-row-free' : ''}`}>
+                        {!alreadyFree ? (
+                          <input
+                            type="checkbox"
+                            id={`subscribe-${mod.key}`}
+                            checked={checked}
+                            disabled={!mod.billable || mod.comingSoon}
+                            onChange={() => toggle(mod.key, mod.billable, mod.comingSoon)}
+                          />
+                        ) : (
+                          <span className="subscribe-lifetime-badge" title="Free lifetime subscription">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                              <circle cx="12" cy="12" r="10" fill="#237544"/>
+                              <polyline points="20 6 9 17 4 12" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                          </span>
+                        )}
                         <label htmlFor={`subscribe-${mod.key}`} className="subscribe-row-name">{mod.name}</label>
                         <span className="subscribe-row-records">{mod.comingSoon ? 'Coming soon' : `${records} record${records === 1 ? '' : 's'}`}</span>
                         <span className={`subscribe-row-cost ${mod.comingSoon ? '' : records <= 50 ? 'is-free' : ''}`}>
-                          {mod.comingSoon ? '—' : (records <= 50 ? 'Free' : `${(records * 10 * 30).toLocaleString()} credits`)}
+                          {alreadyFree ? 'Free (lifetime)' : mod.comingSoon ? '—' : (records <= 50 ? 'Free' : `${(records * 10 * 30).toLocaleString()} credits`)}
                         </span>
                       </li>
                     );
