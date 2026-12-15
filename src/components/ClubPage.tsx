@@ -186,8 +186,6 @@ export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onL
             ))}
           </nav>
 
-          <ModuleAdvertStack />
-
           <section className="club-page">
             <div className="club-hero">
               <span className="club-eyebrow">KOMMUNITY MODULE · CLUB</span>
@@ -218,6 +216,10 @@ export function ClubPage({ token, userId, user, dark, onToggleTheme, onBack, onL
             <footer className="club-footer">One KOMMUNITY identity · Club data isolated in its own module.</footer>
           </section>
         </section>
+
+        <aside className="right-column">
+          <ModuleAdvertStack />
+        </aside>
       </main>
     </div>
   );

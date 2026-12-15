@@ -186,8 +186,6 @@ export function ChurchPage({ token, userId, user, dark, onToggleTheme, onBack, o
             ))}
           </nav>
 
-          <ModuleAdvertStack />
-
           <section className="church-page">
             <div className="church-hero">
               <span className="church-eyebrow">KOMMUNITY MODULE · CHURCH</span>
@@ -218,6 +216,10 @@ export function ChurchPage({ token, userId, user, dark, onToggleTheme, onBack, o
             <footer className="church-footer">One KOMMUNITY identity · Church data isolated in its own module.</footer>
           </section>
         </section>
+
+        <aside className="right-column">
+          <ModuleAdvertStack />
+        </aside>
       </main>
     </div>
   );

@@ -186,8 +186,6 @@ export function EducationPage({ token, userId, user, dark, onToggleTheme, onBack
             ))}
           </nav>
 
-          <ModuleAdvertStack />
-
           <section className="education-page">
             <div className="education-hero">
               <span className="education-eyebrow">KOMMUNITY MODULE · SCHOOL-EMIS</span>
@@ -218,6 +216,10 @@ export function EducationPage({ token, userId, user, dark, onToggleTheme, onBack
             <footer className="education-footer">One KOMMUNITY identity · Education data synced with your school-EMIS.</footer>
           </section>
         </section>
+
+        <aside className="right-column">
+          <ModuleAdvertStack />
+        </aside>
       </main>
     </div>
   );

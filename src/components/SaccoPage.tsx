@@ -181,8 +181,6 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
             ))}
           </nav>
 
-          <ModuleAdvertStack />
-
           <section className="sacco-page">
             <div className="sacco-hero">
               <span className="sacco-eyebrow">KOMMUNITY MODULE · SACCO</span>
@@ -213,6 +211,10 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
             <footer className="sacco-footer">One KOMMUNITY identity · Sacco data isolated in its own module.</footer>
           </section>
         </section>
+
+        <aside className="right-column">
+          <ModuleAdvertStack />
+        </aside>
       </main>
     </div>
   );

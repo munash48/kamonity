@@ -178,8 +178,6 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
             ))}
           </nav>
 
-          <ModuleAdvertStack />
-
           <section className="markets-page">
             <div className="markets-hero">
               <span className="markets-eyebrow">KOMMUNITY MODULE · MARKETS</span>
@@ -210,6 +208,10 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
             <footer className="markets-footer">One KOMMUNITY identity · Markets data isolated in its own module.</footer>
           </section>
         </section>
+
+        <aside className="right-column">
+          <ModuleAdvertStack />
+        </aside>
       </main>
     </div>
   );

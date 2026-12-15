@@ -215,8 +215,6 @@ export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, o
             ))}
           </nav>
 
-          <ModuleAdvertStack />
-
           {error && <p className="spaces-error" role="alert">{error}</p>}
 
           <section className="spaces-page">
@@ -311,6 +309,10 @@ export function SpacesPage({ token, userId, user, dark, onToggleTheme, onBack, o
             <footer className="spaces-footer">One KOMMUNITY identity · Spaces data is isolated in its own module database.</footer>
           </section>
         </section>
+
+        <aside className="right-column">
+          <ModuleAdvertStack />
+        </aside>
       </main>
     </div>
   );
