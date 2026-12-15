@@ -3,7 +3,7 @@ import { Bell, Landmark, LogOut, Moon, PiggyBank, Plus, Search, Sun, User, Users
 import { ProfileMenu } from './ProfileMenu';
 import { communityApi, type NotificationItem } from '../api';
 
-const tabs = ['Members', 'Savings', 'Loans', 'Payments', 'Contributions', 'Dividends', 'Reports', 'Meetings'];
+const tabs = ['Members', 'Savings', 'Loans', 'Payments', 'Contributions', 'Dividends', 'Reports', 'Meetings', 'Shareholder Account', 'Loan Calculator', 'Governance'];
 
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 
@@ -67,6 +67,9 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
       case 'Dividends': return 'Dividend Register';
       case 'Reports': return 'Financial Reports';
       case 'Meetings': return 'Meetings & Minutes';
+      case 'Shareholder Account': return 'Shareholder Account';
+      case 'Loan Calculator': return 'Loan Calculator';
+      case 'Governance': return 'Governance';
       default: return 'Overview';
     }
   };
@@ -81,6 +84,9 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
       case 'Dividends': return <Landmark size={14} />;
       case 'Reports': return <Users size={14} />;
       case 'Meetings': return <Landmark size={14} />;
+      case 'Shareholder Account': return <Landmark size={14} />;
+      case 'Loan Calculator': return <PiggyBank size={14} />;
+      case 'Governance': return <Users size={14} />;
       default: return <PiggyBank size={14} />;
     }
   };
@@ -151,18 +157,6 @@ export function SaccoPage({ token, userId, user, dark, onToggleTheme, onBack, on
                 <span>{m}</span>
               </button>
             ))}
-            <button className="menu-item">
-              <span className="menu-icon"><Landmark size={16} /></span>
-              <span>Shareholder Account</span>
-            </button>
-            <button className="menu-item">
-              <span className="menu-icon"><PiggyBank size={16} /></span>
-              <span>Loan Calculator</span>
-            </button>
-            <button className="menu-item">
-              <span className="menu-icon"><Users size={16} /></span>
-              <span>Governance</span>
-            </button>
           </section>
           <button className="module-suggestion-launcher" onClick={() => {}}>
             <Plus size={16} /> Suggest new module

@@ -3,7 +3,7 @@ import { Bell, LogOut, Moon, Plus, Search, ShoppingBag, Store, Sun, Tag, User, U
 import { ProfileMenu } from './ProfileMenu';
 import { communityApi, type NotificationItem } from '../api';
 
-const tabs = ['Products', 'Vendors', 'Orders', 'Prices', 'Categories', 'Promotions', 'Stock', 'Payments'];
+const tabs = ['Products', 'Vendors', 'Orders', 'Prices', 'Categories', 'Promotions', 'Stock', 'Payments', 'My Stall', 'Taxes and Fees'];
 
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
 
@@ -62,6 +62,8 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
       case 'Promotions': return 'Deals & Promotions';
       case 'Stock': return 'Stock Levels';
       case 'Payments': return 'Settlements';
+      case 'My Stall': return 'My Stall';
+      case 'Taxes and Fees': return 'Taxes and Fees';
       default: return 'Overview';
     }
   };
@@ -76,6 +78,8 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
       case 'Promotions': return <Tag size={14} />;
       case 'Stock': return <ShoppingBag size={14} />;
       case 'Payments': return <DollarSign size={14} />;
+      case 'My Stall': return <ShoppingBag size={14} />;
+      case 'Taxes and Fees': return <Tag size={14} />;
       default: return <Store size={14} />;
     }
   };
@@ -150,14 +154,6 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
                 <span>{m}</span>
               </button>
             ))}
-            <button className="menu-item">
-              <span className="menu-icon"><ShoppingBag size={16} /></span>
-              <span>My Stall</span>
-            </button>
-            <button className="menu-item">
-              <span className="menu-icon"><Tag size={16} /></span>
-              <span>Taxes and Fees</span>
-            </button>
           </section>
           <button className="module-suggestion-launcher" onClick={() => {}}>
             <Plus size={16} /> Suggest new module
