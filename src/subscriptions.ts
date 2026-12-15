@@ -18,7 +18,6 @@ export interface BillableModule {
 
 // Modules that carry records and therefore can be subscribed to.
 export const BILLABLE_MODULES: BillableModule[] = [
-  { key: 'billionaires', name: 'Billionaires', billable: true, comingSoon: false },
   { key: 'employment', name: 'Employment (ERM)', billable: true, comingSoon: false },
   { key: 'spaces', name: 'Spaces and Assets', billable: true, comingSoon: false },
   { key: 'sacco', name: 'Sacco App', billable: true, comingSoon: false },

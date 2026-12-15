@@ -65,7 +65,7 @@ export function SubscribeLauncher({ userId, userName, recordCounts = {}, onRequi
         onClick={onClick}
         aria-label="Subscribe to a module"
       >
-        <CreditCard size={16} /> Subscribe
+        <CreditCard size={16} /> Subscribe to Apps
         {badge.active && (
           <span className="subscribe-badge" title="A subscription needs renewing">
             <i />{badge.count}
