@@ -1,0 +1,20 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Diagnose backend Maven compile",
+			"type": "shell",
+			"command": "C:\\Users\\NASH\\AppData\\Local\\Temp\\apache-maven-3.9.9\\bin\\mvn.cmd",
+			"args": [
+				"-f",
+				"kombackend/pom.xml",
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$msCompile"
+			],
+			"group": "build"
+		}
+	]
+}

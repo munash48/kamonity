@@ -3,7 +3,7 @@ import { CreditCard, X } from 'lucide-react';
 import {
   BILLABLE_MODULES, ModuleKey, quote, subscribe, loadWallet,
   creditsToUgx, priceBreakdown, subscriptionBadge, hasFreeLifetimeSubscription,
-  type Quote, type SubscribeResult,
+  type Quote, type SubscribeResult, type Subscription,
 } from '../subscriptions';
 
 type Props = {
@@ -27,6 +27,23 @@ export function SubscribeLauncher({ userId, userName, recordCounts = {}, onRequi
     () => (selected.length ? quote(selected, recordCounts, userId) : null),
     [selected, recordCounts, userId, walletTick],
   );
+
+  const activeSubs = useMemo(() => {
+    const map = new Map<ModuleKey, Subscription>();
+    wallet.subscriptions.forEach(s => {
+      if (s.status === 'ACTIVE' && new Date(s.expiresAt).getTime() > Date.now()) {
+        map.set(s.moduleKey, s);
+      }
+    });
+    return map;
+  }, [wallet, walletTick]);
+
+  function remainingDays(moduleKey: ModuleKey): number | null {
+    const sub = activeSubs.get(moduleKey);
+    if (!sub) return null;
+    const ms = new Date(sub.expiresAt).getTime() - Date.now();
+    return Math.max(0, Math.ceil(ms / 86400000));
+  }
 
   const toggle = (key: ModuleKey, billable: boolean, comingSoon: boolean) => {
     if (!billable || comingSoon) return;
@@ -130,7 +147,12 @@ export function SubscribeLauncher({ userId, userName, recordCounts = {}, onRequi
                         <label htmlFor={`subscribe-${mod.key}`} className="subscribe-row-name">{mod.name}</label>
                         <span className="subscribe-row-records">{mod.comingSoon ? 'Coming soon' : `${records} record${records === 1 ? '' : 's'}`}</span>
                         <span className={`subscribe-row-cost ${mod.comingSoon ? '' : records <= 50 ? 'is-free' : ''}`}>
-                          {alreadyFree ? 'Free (lifetime)' : mod.comingSoon ? '—' : (records <= 50 ? 'Free' : `${(records * 10 * 30).toLocaleString()} credits`)}
+                          {mod.comingSoon ? '—' : alreadyFree ? 'Free (lifetime)' : (() => {
+                            const days = remainingDays(mod.key);
+                            if (days !== null) return `Free (${days} day${days === 1 ? '' : 's'})`;
+                            if (records <= 50) return 'Free';
+                            return `${(records * 10 * 30).toLocaleString()} credits`;
+                          })()}
                         </span>
                       </li>
                     );

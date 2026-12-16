@@ -41,9 +41,34 @@ import './church.css';
 import './club.css';
 import './markets.css';
 import './employment.css';
+import { hasActiveSubscription } from './subscriptions';
 
 const tabs = ['Feed', 'Groups', 'Events', 'Reels', 'Gallery', 'Podcast', 'Renting', 'Assets'];
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+
+const moduleKeyMap: Record<string, string> = {
+  'Billionaires': 'billionaires',
+  'Employment (ERM)': 'employment',
+  'Spaces and Assets': 'spaces',
+  'Sacco App': 'sacco',
+  'Education (School-EMIS)': 'education',
+  'Church (CMIS)': 'church',
+  'My Club (CMIS)': 'club',
+  'Markets': 'markets',
+  'My Online CV': 'cv',
+  'Settings': 'settings',
+};
+
+function menuSubBadge(moduleName: string, userId: number) {
+  const key = moduleKeyMap[moduleName];
+  if (!key) return null;
+  return hasActiveSubscription(userId, key as any) ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{verticalAlign: 'middle', marginLeft: 6}}>
+      <circle cx="12" cy="12" r="10" fill="#237544"/>
+      <polyline points="20 6 9 17 4 12" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ) : null;
+}
 function Face({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
   return <UserAvatar name={name} url={avatarUrl} />;
 }
@@ -583,7 +608,7 @@ const filtered = useMemo(() => posts.filter(p =>
               <button key={m} className={`menu-item ${activeModule === m ? 'menu-active' : ''}`}
                 onClick={() => { setModule(m); if(m==='Employment (ERM)'){window.open('/employment','_blank','noopener,noreferrer');return;} if(m==='Spaces and Assets'){window.open('/spaces','_blank','noopener,noreferrer');return;} if(m==='Education (School-EMIS)'){window.open('/education','_blank','noopener,noreferrer');return;} if(m==='Sacco App'){window.open('/sacco','_blank','noopener,noreferrer');return;} if(m==='Church (CMIS)'){window.open('/church','_blank','noopener,noreferrer');return;} if(m==='My Club (CMIS)'){window.open('/club','_blank','noopener,noreferrer');return;} if(m==='Markets'){window.open('/markets','_blank','noopener,noreferrer');return;} if (m === 'My Online CV') setProfilePage('profile'); if (!['Employment (ERM)', 'Spaces and Assets', 'Education (School-EMIS)', 'Sacco App', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV'].includes(m)) setTab(i === 0 ? 'Feed' : 'Coming Soon'); }}>
                 <span className="menu-icon">{i === 0 ? <Crown size={16} /> : i === 3 ? <Home size={16} /> : i === 4 ? <Users size={16} /> : <Users size={16} />}</span>
-                <span>{m}</span>
+                <span>{m}{menuSubBadge(m, userId)}</span>
               </button>
             ))}
           </section>

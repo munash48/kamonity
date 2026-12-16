@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git rm *)",
+      "Bash(git check-ignore *)",
+      "Bash(echo \"exit=$?\")",
+      "Bash(git commit -m ' *)",
+      "Bash(git config *)",
+      "Read(//c/Users/NASH/**)"
+    ]
+  }
+}

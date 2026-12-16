@@ -3,11 +3,36 @@ import { Bell, LogOut, Moon, Plus, Search, ShoppingBag, Store, Sun, Tag, User, U
 import { ProfileMenu } from './ProfileMenu';
 import { ModuleAdvertStack } from './ModuleAdvertStack';
 import { SubscribeLauncher } from './SubscribeLauncher';
+import { hasActiveSubscription } from '../subscriptions';
 import { communityApi, type NotificationItem } from '../api';
 
 const tabs = ['Products', 'Vendors', 'Orders', 'Prices', 'Categories', 'Promotions', 'Stock', 'Payments', 'My Stall', 'Taxes and Fees'];
 
 const modules = ['Billionaires', 'Employment (ERM)', 'Spaces and Assets', 'Sacco App', 'Education (School-EMIS)', 'Church (CMIS)', 'My Club (CMIS)', 'Markets', 'My Online CV', 'Settings'];
+
+const moduleKeyMap: Record<string, string> = {
+  'Billionaires': 'billionaires',
+  'Employment (ERM)': 'employment',
+  'Spaces and Assets': 'spaces',
+  'Sacco App': 'sacco',
+  'Education (School-EMIS)': 'education',
+  'Church (CMIS)': 'church',
+  'My Club (CMIS)': 'club',
+  'Markets': 'markets',
+  'My Online CV': 'cv',
+  'Settings': 'settings',
+};
+
+function menuSubBadge(moduleName: string, userId: number) {
+  const key = moduleKeyMap[moduleName];
+  if (!key) return null;
+  return hasActiveSubscription(userId, key as any) ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{verticalAlign: 'middle', marginLeft: 6}}>
+      <circle cx="12" cy="12" r="10" fill="#237544"/>
+      <polyline points="20 6 9 17 4 12" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ) : null;
+}
 
 export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, onLogout }: {
   token: string;
@@ -106,7 +131,12 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
           <span className="brand-mark"><span>K</span></span>
           <span className="brand-word">KOMMUNITY</span>
         </a>
-        <span className="markets-header-title">MARKETS</span>
+        <span className="markets-header-title">MARKETS{hasActiveSubscription(userId, 'markets') ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{verticalAlign: 'middle', marginLeft: 6}}>
+            <circle cx="12" cy="12" r="10" fill="#237544"/>
+            <polyline points="20 6 9 17 4 12" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        ) : null}</span>
         <nav className="top-actions">
           <div className="markets-notice-wrap" ref={noticeRef}>
             <button className="icon-button notification-anchor" aria-label={`Notifications ${unread} unread`} aria-expanded={noticesOpen} onClick={() => void openNotifications()}>
@@ -154,7 +184,7 @@ export function MarketsPage({ token, userId, user, dark, onToggleTheme, onBack, 
             {modules.map((m, i) => (
               <button key={m} className={`menu-item ${m === 'Markets' ? 'menu-active' : ''}`} onClick={() => { openModule(m); }}>
                 <span className="menu-icon">{menuIcon(i)}</span>
-                <span>{m}</span>
+                <span>{m}{menuSubBadge(m, userId)}</span>
               </button>
             ))}
           </section>

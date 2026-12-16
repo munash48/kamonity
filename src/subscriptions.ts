@@ -227,6 +227,16 @@ export function hasFreeLifetimeSubscription(userId: number, moduleKey: ModuleKey
   return wallet.subscriptions.some(s => s.moduleKey === moduleKey && s.tier === 'FREE' && s.lifetimeFree);
 }
 
+export function hasActiveSubscription(userId: number, moduleKey: ModuleKey): boolean {
+  const wallet = loadWallet(userId);
+  const now = Date.now();
+  return wallet.subscriptions.some(s =>
+    s.moduleKey === moduleKey &&
+    s.status === 'ACTIVE' &&
+    new Date(s.expiresAt).getTime() > now
+  );
+}
+
 export function walletHistory(userId: number, limit = 8): CreditLedgerEntry[] {
   return loadWallet(userId).ledger.slice(0, limit);
 }
